@@ -1,6 +1,6 @@
 # Redis Key Topology & Data Structures
 
-OxMQ strictly adheres to BullMQ v5's Redis key topology. Understanding these keys helps during cluster operations, capacity planning, and debugging with tools like `redis-cli` or Bull-Board.
+OxMQ strictly adheres to **BullMQ v6.7.16's** Redis key topology (plus strictly isolated `groups:*` keys for Apache 2.0 Virtual Queue Groups). Understanding these keys helps during cluster operations, capacity planning, and debugging with tools like `redis-cli` or Bull-Board.
 
 ---
 
@@ -11,21 +11,30 @@ Assuming the default prefix `bull` and queue name `orders`:
 | Redis Key | Type | Description |
 | :--- | :--- | :--- |
 | `bull:orders:id` | String | Atomic integer counter generating unique sequential job IDs. |
-| `bull:orders:meta` | Hash | Queue metadata (e.g. paused state, custom prefix configuration). |
+| `bull:orders:meta` | Hash | Queue metadata (e.g. paused state, version, concurrency). |
 | `bull:orders:wait` | List | FIFO list holding IDs of jobs waiting to be claimed by workers. |
+| `bull:orders:paused` | List | Jobs waiting while the queue is paused. |
+| `bull:orders:prioritized` | Sorted Set | Prioritized jobs scored by priority rank and FIFO sequence. |
+| `bull:orders:pc` | String | Monotonic priority counter for FIFO ordering within identical priorities. |
 | `bull:orders:active` | List | List holding IDs of jobs currently locked and executing on workers. |
 | `bull:orders:delayed` | Sorted Set | Scheduled/delayed jobs scored by millisecond execution timestamp. |
-| `bull:orders:paused` | List | Jobs waiting while the queue is paused. |
-| `bull:orders:waiting-children`| Sorted Set | Parent DAG jobs scored by remaining pending children count. |
+| `bull:orders:waiting-children` | Sorted Set | Parent DAG jobs scored by remaining pending children count. |
 | `bull:orders:completed` | Sorted Set | IDs of successfully finished jobs scored by completion timestamp. |
 | `bull:orders:failed` | Sorted Set | IDs of failed jobs scored by failure timestamp. |
-| `bull:orders:stalled` | Sorted Set | IDs of jobs whose worker lock expired without completion. |
-| `bull:orders:<jobId>` | Hash | The primary job record (payload, options, timestamps, attempts). |
+| `bull:orders:stalled` | Set | IDs of jobs suspected stalled on the previous recovery sweep. |
+| `bull:orders:marker` | Sorted Set | Wake-up marker used by blocking workers (`BZPOPMIN`). |
+| `bull:orders:<jobId>` | Hash | Primary job record (`name`, `data`, `opts`, `pro`, `pb`, `ats`, `atm`, `rjk`, `deid`, `gid`/`groupKey`, `parentKey`, etc.). |
+| `bull:orders:<jobId>:lock` | String | Worker ownership token with TTL (`lockDuration`). |
 | `bull:orders:<jobId>:logs` | List | Append-only list of chronological string logs recorded for the job. |
-| `bull:orders:<jobId>:processed`| Hash | In DAG workflows, stores return values from completed child jobs. |
+| `bull:orders:<jobId>:processed` | Hash | In DAG workflows, stores return values from completed child jobs. |
+| `bull:orders:<jobId>:failed` | Hash | Stores failed child references when `ignoreDependencyOnFailure` is enabled. |
+| `bull:orders:<jobId>:dependencies` | Set | Pending child keys for a parent DAG job. |
 | `bull:orders:events` | Stream | Redis stream emitting real-time events (`active`, `completed`, etc.). |
-| `bull:orders:limiter` | Sorted Set | Sliding window timestamps used for rate limiting. |
-| `bull:orders:repeat` | Sorted Set | Registered recurring/cron job schedulers. |
+| `bull:orders:limiter` | String | Fixed-window rate limiter counter (`INCR` + `PEXPIRE`). |
+| `bull:orders:repeat` | Sorted Set | Registered recurring/cron job schedulers (metadata at `repeat:<key>`). |
+| `bull:orders:de:<dedupId>` | String | Deduplication lock/reference key with optional TTL. |
+| `bull:orders:dn:<dedupId>` | Hash | Debounce/dedup state tracking when `extend`/`replace` modes are used. |
+| `bull:orders:groups:*` | Mixed | Apache 2.0 extension keys for Virtual Queue Groups (`waiting`, `delayed`, `active:count`, `concurrency`, `maxed`, `limited`, `paused`, `<gid>`, `<gid>:prioritized`, `<gid>:limit`, `<gid>:limit:count`). |
 
 ---
 
@@ -41,7 +50,7 @@ redis-cli LLEN bull:orders:wait
 redis-cli HGETALL bull:orders:101
 ```
 
-Sample output:
+Sample output (BullMQ v6.7.16 compact canonical hash fields):
 ```text
 1) "name"
 2) "process-payment"
@@ -51,10 +60,14 @@ Sample output:
 6) "{\"attempts\":3,\"delay\":0}"
 7) "timestamp"
 8) "1773321600000"
-9) "processedOn"
+9) "pro"
 10) "1773321600050"
-11) "attemptsMade"
+11) "ats"
 12) "1"
+13) "atm"
+14) "1"
+15) "pb"
+16) "worker-pod-1"
 ```
 
 ### 3. Check Delayed Jobs

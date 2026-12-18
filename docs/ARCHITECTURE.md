@@ -2,13 +2,10 @@
 
 This document details the architectural design, low-level Redis data structures, concurrency model, DAG execution engine, Batch Dequeue pipeline, and distributed tracing protocols implemented in **OxMQ**.
 
-<div class="oxmq-motion-wrapper" style="text-align: center; margin: 2rem 0;">
-  <video autoplay loop muted playsinline style="width: 100%; max-width: 960px; border-radius: 12px; display: block; margin: 0 auto;">
-    <source src="/assets/oxmq-architecture.mp4" type="video/mp4">
-    <img src="/assets/oxmq-architecture.gif" alt="OxMQ Architecture Motion Diagram" style="width: 100%; border-radius: 12px;" />
-  </video>
-  <p style="font-size: 0.9rem; color: #94a3b8; margin: 0.8rem 0 0.4rem 0;">
-    <em>🎬 Motion Architecture: OxMQ End-to-End Topology, Redis Key Lifecycle, and Loom Virtual Thread Execution (Click to zoom / fullscreen)</em>
+<div style="margin: 2rem 0; border-radius: 14px; overflow: hidden;">
+  <img src="/assets/oxmq-architecture.svg" alt="OxMQ Architecture Diagram" style="width: 100%; display: block;" />
+  <p style="font-size: 0.9rem; color: #94a3b8; text-align: center; margin: 0.8rem 0 0.4rem 0;">
+    <em>OxMQ Architecture: 64 unmodified BullMQ v6.7.16 Lua scripts (+ 72 includes), 12 isolated Apache 2.0 extension scripts, Project Loom Virtual Threads, and observability.</em>
   </p>
 </div>
 
@@ -20,7 +17,7 @@ OxMQ is engineered around 6 foundational pillars:
 1. **Atomic State Transitions**: All state transitions (`WAITING` &rarr; `ACTIVE` &rarr; `COMPLETED` / `FAILED` / `DELAYED`) execute via official BullMQ Lua scripts with single-roundtrip ACID atomicity.
 2. **Virtual Thread Native**: Built for Java 21+ Project Loom Virtual Threads (with automatic fallback to platform thread pools on Java 17 LTS), enabling 10,000+ concurrent I/O-bound workers with ~1 KB heap footprint per task.
 3. **High-Throughput Batch Dequeue**: Bulk pop up to $N$ jobs atomically in a single Redis call (`OxmqBatchWorker`) with `maxBatchBytes` memory safety for fast database ingestion.
-4. **100% BullMQ Wire & Script Parity**: Reuses the official 49 BullMQ Lua scripts with standard Redis key topologies, unlocking seamless polyglot interoperability (Java &harr; Node.js) and instant compatibility with **Bull-Board UI**.
+4. **BullMQ v6.7.16 Wire & Script Parity**: Executes **64 unmodified upstream BullMQ v6.7.16 command Lua scripts** (+ **72 unmodified shared includes**, verified byte-for-byte via SHA-256) alongside **12 Apache 2.0 extension scripts** isolated under `lua/extensions/`, unlocking polyglot interoperability (Java ↔ Node.js) and **Bull-Board UI** compatibility.
 5. **Strict Memory Ceilings & Zero-Data-Loss Backpressure**: Application-layer admission control via `JobInterceptor` and `moveToDelayed(skipAttempt: true)` enforcing strict byte-level Redis memory budgets (e.g. 200 MB) without destructive Redis LRU key evictions.
 6. **Microsecond Observability**: Built-in Micrometer instrumentation, OpenTelemetry W3C distributed tracing, and pre-configured Grafana dashboards.
 
@@ -75,26 +72,27 @@ graph TB
 
 Every job in OxMQ is stored in Redis as a Hash at the key `bull:<queue>:<jobId>`. The table below details every canonical field, its serialization encoding, and its purpose across the lifecycle:
 
-| Hash Field | Wire Key | Type | Description |
+| Hash Field | Canonical Wire Key | Type | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `id` | String | Unique job identifier (auto-incrementing or deterministic custom ID). |
 | `name` | `name` | String | Logical task name (e.g. `send-email`, `process-invoice`). |
 | `data` | `data` | String (JSON) | Serialized payload object. |
-| `opts` | `opts` | String (JSON) | Serialized `JobOptions` (retry attempts, backoff parameters, delays, retention policies). |
+| `opts` | `opts` | String (JSON) | Serialized `JobOptions` (attempts, backoff, delay, retention, `traceparent`, `tracestate`, `telemetry`). |
 | `timestamp` | `timestamp` | Int64 | Epoch millisecond timestamp when the job was initially enqueued. |
-| `processedOn` | `processedOn` | Int64 | Epoch millisecond timestamp when a worker locked the job and transitioned to `ACTIVE`. |
+| `processedOn` | `pro` (legacy: `processedOn`) | Int64 | Epoch millisecond timestamp when a worker locked the job and entered `ACTIVE`. |
+| `processedBy` | `pb` | String | Worker identifier holding/having executed the job lock. |
 | `finishedOn` | `finishedOn` | Int64 | Epoch millisecond timestamp when execution terminated (`COMPLETED` or `FAILED`). |
-| `attemptsStarted` | `ats` | Int32 | Number of times a worker has claimed the job and entered `ACTIVE`. |
-| `attemptsMade` | `attemptsMade` | Int32 | Number of times the job has finished an execution attempt (failed or completed). |
+| `attemptsStarted` | `ats` (legacy: `attemptsStarted`) | Int32 | Number of times a worker claimed the job and entered `ACTIVE`. |
+| `attemptsMade` | `atm` (legacy: `attemptsMade`) | Int32 | Number of times the job finished an execution attempt. |
 | `returnvalue` | `returnvalue` | String (JSON) | Value returned by the worker upon successful completion. |
-| `failedReason` | `failedReason` | String | Error message if the job failed (automatically capped at 8 KB to prevent memory exhaustion). |
-| `stacktrace` | `stacktrace` | String (JSON) | Diagnostic exception stack trace (automatically bounded to 8 KB with truncation markers). |
-| `progress` | `progress` | Number / JSON | Real-time progress metric reported by the running worker (e.g. `0` to `100`). |
-| `childrenValues` | `childrenValues` | Hash Key Ref | Return values of completed child DAG tasks (lazily evaluated; 0 overhead for standard jobs). |
-| `ignoredChildrenFailures` | `:failed` | Hash Key Ref | Error messages of failed child jobs when `ignoreDependencyOnFailure` is enabled. |
-| `traceparent` | `traceparent` | String | W3C Distributed Tracing header (`00-{traceId}-{spanId}-{traceFlags}`). |
-| `tracestate` | `tracestate` | String | W3C Distributed Tracing vendor metadata. |
-| `deferredFailure` | `defa` | Int32 (Flag) | Present (`1`) when job failure was deferred by worker interceptor or sentinel. |
+| `failedReason` | `failedReason` | String | Error message if the job failed (capped at 8 KB). |
+| `stacktrace` | `stacktrace` | String (JSON) | Exception stack trace list (capped at 8 KB). |
+| `progress` | `progress` | Number / JSON | Real-time progress metric or JSON payload reported by the worker. |
+| `repeatJobKey` | `rjk` (legacy: `repeatJobKey`) | String | Associated job scheduler ID for recurring jobs. |
+| `deduplicationId` | `deid` | String | Active deduplication ID (paired with `de:<id>` / `dn:<id>` keys). |
+| `groupKey` | `groupKey` (alias: `gid`) | String | Virtual queue group ID for multi-tenant isolation. |
+| `parentKey` | `parentKey` | String | Parent job Redis key for DAG child jobs. |
+
+> **Related Job Keys (Separate Redis Structures):** The job ID itself is the key suffix (`bull:<queue>:<jobId>`). Completed DAG child return values live in `bull:<queue>:<jobId>:processed`, failed ignored children live in `bull:<queue>:<jobId>:failed`, pending child keys live in `bull:<queue>:<jobId>:dependencies`, logs live in `bull:<queue>:<jobId>:logs`, and active locks live in `bull:<queue>:<jobId>:lock`. W3C trace context (`traceparent`, `tracestate`, `telemetry`) is stored inside `opts` JSON — not as top-level hash fields.
 
 ---
 
@@ -103,7 +101,7 @@ Every job in OxMQ is stored in Redis as a Hash at the key `bull:<queue>:<jobId>`
 To guarantee that long-running jobs never lose their locks while healthy, and crashed worker nodes are swiftly recovered, OxMQ coordinates a **heartbeat lock timer** with a **stalled job sentinel**:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-lock-watchdog.png" alt="Lock Watchdog & Stalled Sentinel Architecture" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-lock-watchdog.svg" alt="Lock Watchdog & Stalled Sentinel Architecture" style="width: 100%; display: block;" />
 </div>
 
 > [!NOTE]
@@ -143,7 +141,7 @@ OxMQ's `FlowProducer` orchestrates complex directed acyclic graphs (DAGs) withou
 
 ### Mechanical Steps during DAG Completion:
 1. **Atomic Leaf Execution**: Child jobs run concurrently across worker nodes.
-2. **Result Propagation**: When a child finishes, `moveToFinished-14.lua` saves its return value into the parent's `childrenValues` hash and decrements the parent's unresolved dependency counter.
+2. **Result Propagation**: When a child finishes, `moveToFinished-14.lua` saves its return value into the parent's `bull:<parentQueue>:<parentId>:processed` hash and removes it from `:dependencies`.
 3. **Parent Promotion**: When the dependency counter reaches 0, Redis automatically transitions the parent from `waiting-children` to `wait`.
 4. **Failure Policies**:
    - `failParentOnFailure = true`: Any child failure immediately fails the parent.
@@ -158,7 +156,7 @@ Redis Cluster partitions keys across 16,384 hash slots. Multi-key Lua scripts (`
 OxMQ guarantees cluster safety via automated hash-tags `{prefix:queue}` and a deterministic 7-tier precedence hierarchy:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-namespace-hierarchy.png" alt="Redis Cluster Hash-Tag Routing & 7-Tier Precedence Ladder" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-namespace-hierarchy.svg" alt="Redis Cluster Hash-Tag Routing & 7-Tier Precedence Ladder" style="width: 100%; display: block;" />
 </div>
 
 When building cross-queue DAG workflows, use `FlowProducer.forCluster("{myWorkflow}")` to ensure parents and children share the identical cluster slot.
@@ -170,7 +168,7 @@ When building cross-queue DAG workflows, use `FlowProducer.forCluster("{myWorkfl
 OxMQ natively propagates W3C Trace Context across queues, workers, and microservices:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-distributed-tracing.png" alt="OpenTelemetry W3C Distributed Tracing Protocol" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-distributed-tracing.svg" alt="OpenTelemetry W3C Distributed Tracing Protocol" style="width: 100%; display: block;" />
 </div>
 
 ---
@@ -201,5 +199,5 @@ Virtual Threads (Java 21 Loom):
 In multi-tenant SaaS environments, noisy neighbors can flood queues with thousands of requests, starving smaller tenants. OxMQ's **Virtual Groups** engine solves this via deterministic round-robin arbitration:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-virtual-groups.png" alt="Multi-Tenant Virtual Groups & Fair Circular Scheduling Architecture" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-virtual-groups.svg" alt="Multi-Tenant Virtual Groups & Fair Circular Scheduling Architecture" style="width: 100%; display: block;" />
 </div>

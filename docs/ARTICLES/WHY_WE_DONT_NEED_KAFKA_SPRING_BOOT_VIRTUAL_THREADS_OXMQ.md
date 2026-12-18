@@ -34,22 +34,22 @@ This is why we built **[OxMQ](https://github.com/gaurav10610/oxmq)**.
 
 ## Architecture: How OxMQ Works
 
-OxMQ executes BullMQ’s official **49 battle-tested Lua scripts** directly inside Redis. This guarantees:
+OxMQ executes BullMQ’s **64 unmodified upstream v6.7.16 Lua scripts** (+ **72 shared includes**) directly inside Redis, alongside **12 isolated Apache 2.0 extensions** (`lua/extensions/`). This guarantees:
 - **100% Atomic State Transitions**: No race conditions between workers claiming tasks.
 - **Polyglot Cross-Talk**: A Node.js microservice can push jobs that Java workers consume, and vice-versa.
 - **Instant Bull-Board Web UI**: Point the open-source Bull-Board dashboard at your Redis instance to inspect queues, pause workers, and review failed jobs with zero Node.js code.
 
 ```mermaid
 flowchart TD
-    Client["Spring Boot 3 Producer\n@Autowired OxmqQueue"] -->|queue.add / addBulk| Redis[("Redis / KeyDB / Valkey Cluster\n49 BullMQ Lua Scripts")]
+    Client["Spring Boot 3 Producer\n@Autowired OxmqQueue"] -->|queue.add / addBulk| Redis[("Redis / Valkey Cluster\n64 BullMQ v6.7.16 + 12 Extension Scripts")]
     
     subgraph OxMQCluster ["Distributed OxMQ Worker Pods (Loom Virtual Threads)"]
         W1["Worker Pod 1\n500 Virtual Threads\n(~1 KB Heap/task)"]
         W2["Worker Pod 2\n500 Virtual Threads\n(~1 KB Heap/task)"]
     end
     
-    Redis -->|Atomic Dequeue\nmoveToActive.lua| W1
-    Redis -->|Atomic Dequeue\nmoveToActive.lua| W2
+    Redis -->|Atomic Dequeue\nmoveToActive-11.lua| W1
+    Redis -->|Atomic Dequeue\nmoveToActive-11.lua| W2
     
     W1 -->|AIMD Dynamic Yield / Cooldown| CloudAPI["External Cloud / Partner API\n(HTTP 429 Sentinel)"]
     W2 -->|AIMD Dynamic Yield / Cooldown| CloudAPI
@@ -77,11 +77,13 @@ Getting started in Spring Boot takes under 2 minutes:
 
 ### Step 1: Add Dependency
 
+Available via [GitHub Packages](https://github.com/gaurav10610/oxmq/packages) (`https://maven.pkg.github.com/gaurav10610/oxmq`) or pre-built JARs on [GitHub Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0):
+
 ```xml
 <dependency>
     <groupId>io.github.gaurav10610</groupId>
     <artifactId>oxmq-spring-boot-starter</artifactId>
-    <version>1.10.0</version>
+    <version>1.11.0</version>
 </dependency>
 ```
 
@@ -91,9 +93,8 @@ Getting started in Spring Boot takes under 2 minutes:
 oxmq:
   redis:
     uri: redis://localhost:6379
-  namespace: billing-service # Multi-tenant context isolation
-  worker:
-    concurrency: 50           # 50 Virtual Threads on Java 21+
+  prefix: billing-service     # Service-level context isolation
+  default-concurrency: 50     # 50 Virtual Threads on Java 21+
 ```
 
 ### Step 3: Produce Jobs
@@ -111,8 +112,8 @@ public class PaymentService {
             new PaymentRequest(orderId, amount),
             JobOptions.builder()
                 .attempts(5)
-                .backoff(Backoff.exponential(1000)) // 1s, 2s, 4s, 8s
-                .keepJobs(KeepJobs.builder().count(5000).build()) // Prevent Redis RAM bloat
+                .exponentialBackoff(Duration.ofSeconds(1), Duration.ofSeconds(30))
+                .removeOnComplete(KeepJobs.of(5000, Duration.ofHours(24))) // Prevent Redis RAM bloat
                 .build()
         );
     }
@@ -125,7 +126,7 @@ public class PaymentService {
 @Component
 public class PaymentWorker {
 
-    @OxmqListener(queue = "billing-service:charge-customer", concurrency = 50)
+    @OxmqListener(queue = "charge-customer", concurrency = 50) // Automatically prefixed as billing-service:charge-customer
     public PaymentResult handlePayment(Job<PaymentRequest> job) throws Exception {
         PaymentRequest req = job.getData();
         
@@ -196,7 +197,7 @@ Open `http://localhost:3000` to immediately inspect queue depths, pause/resume w
 If you’re building distributed background processing in Java and want high performance without Kafka-level operational baggage:
 - **Project Repository:** [github.com/gaurav10610/oxmq](https://github.com/gaurav10610/oxmq)
 - **Official Documentation:** [gaurav10610.github.io/oxmq](https://gaurav10610.github.io/oxmq/)
-- **Maven Central:** `io.github.gaurav10610:oxmq:1.10.0`
+- **GitHub Packages / Releases:** `io.github.gaurav10610:oxmq-core:1.11.0` and `io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0` ([Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0))
 - **License:** 100% Free & Open Source (Apache 2.0 / MIT)
 
 ⭐ If you find OxMQ helpful, star the project on GitHub and let us know your feedback!

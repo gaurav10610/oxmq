@@ -73,8 +73,10 @@ oxmq/
    - Avoid `synchronized` blocks that pin carrier threads; use `ReentrantLock`, `Semaphore`, or atomic variables (`AtomicBoolean`, `AtomicLong`).
 
 2. **Redis & Lua Script Integrity**:
-   - All queue state transitions must execute atomically via Redis Lua scripts in `oxmq-core/src/main/resources/lua/`.
-   - Redis keys must strictly match BullMQ v5 conventions (`bull:<queue_name>:<state>`) for polyglot compatibility.
+   - All queue state transitions execute atomically via Redis Lua scripts in `oxmq-core/src/main/resources/lua/`.
+   - **Never modify upstream BullMQ Lua scripts** (`lua/*.lua` and `lua/includes/*.lua`, synced unmodified from BullMQ v6.7.16). Verify integrity anytime with `./scripts/sync-bullmq-lua.sh --verify`.
+   - Place OxMQ-specific Apache 2.0 extension scripts exclusively in `oxmq-core/src/main/resources/lua/extensions/`.
+   - Redis keys must strictly match BullMQ v6.7.16 conventions (`bull:<queue_name>:<state>`) for polyglot compatibility.
 
 3. **Wire Compatibility & Serialization**:
    - Payloads and options must serialize/deserialize cleanly via Jackson 2 (`JacksonJobSerializer`).

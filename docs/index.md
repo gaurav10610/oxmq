@@ -73,15 +73,12 @@ features:
     details: Native TraceContext propagation supporting W3C traceparent and tracestate headers across queues, workers, and parent-child DAG workflows with child span creation.
 ---
 
-## System Architecture in Motion
+## System Architecture
 
-<div class="oxmq-motion-wrapper" style="text-align: center; margin: 1.5rem 0 2.5rem 0;">
-  <video autoplay loop muted playsinline style="width: 100%; max-width: 960px; border-radius: 12px; display: block; margin: 0 auto;">
-    <source src="/assets/oxmq-architecture.mp4" type="video/mp4">
-    <img src="/assets/oxmq-architecture.gif" alt="OxMQ Architecture Motion Diagram" style="width: 100%; border-radius: 12px;" />
-  </video>
-  <p style="font-size: 0.9rem; color: #94a3b8; margin: 0.8rem 0 0.4rem 0;">
-    <em>OxMQ End-to-End Architecture: 64 Unmodified BullMQ v6.7.16 Lua Scripts + 12 Apache 2.0 Extension Scripts, Project Loom Concurrency, and Atomic Job Lifecycle</em>
+<div style="margin: 1.5rem 0 2.5rem 0; border-radius: 14px; overflow: hidden;">
+  <img src="/assets/oxmq-architecture.svg" alt="OxMQ Distributed Job & Workflow Engine Architecture" style="width: 100%; display: block;" />
+  <p style="font-size: 0.9rem; color: #94a3b8; text-align: center; margin: 0.8rem 0 0.4rem 0;">
+    <em>OxMQ Architecture: 64 unmodified BullMQ v6.7.16 Lua scripts (+ 72 includes), 12 Apache 2.0 multi-tenant &amp; batch extension scripts, Project Loom Virtual Threads, and full observability.</em>
   </p>
 </div>
 

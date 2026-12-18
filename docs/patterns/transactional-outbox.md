@@ -27,22 +27,23 @@ Distributed 2PC (Two-Phase Commit / XA) is notoriously fragile, slow, and unsupp
 The **Transactional Outbox Pattern** solves this without 2PC by writing the job into an **Outbox Table** inside the *same database transaction* as the business entity. A background publisher then reliably relays the jobs to Redis:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-transactional-outbox.png" alt="Transactional Outbox Pattern & Zero-Dual-Write Ingestion" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-transactional-outbox.svg" alt="Transactional Outbox Pattern & Zero-Dual-Write Ingestion" style="width: 100%; display: block;" />
 </div>
 
 ---
 
 ## 2. Architecture & Components in OxMQ
 
-OxMQ provides built-in outbox support in `oxmq-spring-boot-starter`:
+OxMQ provides an **opt-in** transactional outbox SPI in `oxmq-spring-boot-starter`, activated explicitly with `@EnableOxmqOutbox` (it is **not** auto-enabled on startup):
 
 | Component | Role |
 | :--- | :--- |
 | `OxmqOutboxRecord` | Encapsulates outbox state (`id`, `queueName`, `jobName`, `payloadJson`, `optionsJson`, `groupKey`, `status`, `attempts`, `publishedAt`, `lastError`). |
 | `OxmqOutboxRepository` | Pluggable SPI for persisting and querying outbox records in RDBMS or in-memory stores. |
+| `InMemoryOxmqOutboxRepository` | Built-in dev/test fallback registered only when no persistent `OxmqOutboxRepository` bean is supplied. |
 | `OxmqOutboxService` | High-level API injected into business code (`enqueue`, `enqueueGroup`). |
-| `OxmqOutboxPublisher` | SmartLifecycle background worker that runs on a Java 21 Virtual Thread, draining pending records and committing them to Redis. |
-| `@EnableOxmqOutbox` | Spring Boot annotation that activates the outbox subsystem. |
+| `OxmqOutboxPublisher` | `SmartLifecycle` background worker that runs on a Java 21 Virtual Thread (platform thread fallback on Java 17), draining pending records and publishing them to Redis. |
+| `@EnableOxmqOutbox` | Spring Boot annotation that activates `OxmqOutboxAutoConfiguration`. |
 
 ---
 
@@ -234,10 +235,10 @@ oxmq:
   redis:
     uri: redis://localhost:6379
   outbox:
-    enabled: true              # Defaults to true
-    batch-size: 100            # Records fetched per drain cycle
-    poll-interval-ms: 50       # Milliseconds between database poller runs
-    purge-retention: 24h       # Time to keep published records before purging
+    enabled: true              # Controls OxmqOutboxPublisher once @EnableOxmqOutbox is present (default: true)
+    batch-size: 50             # Records fetched per drain cycle (default: 50)
+    poll-interval-ms: 100      # Milliseconds between database poller runs (default: 100)
+    purge-retention: 24h       # Time to keep published records before purging (default: 24h)
 ```
 
 ---

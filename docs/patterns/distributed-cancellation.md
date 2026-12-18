@@ -11,7 +11,7 @@ OxMQ provides **Cluster-Wide Distributed Cancellation** using Redis Pub/Sub cont
 ## 1. Architectural Overview
 
 When an application node or administrator cancels a job, OxMQ:
-1. Dispatches a broadcast cancellation control message over the dedicated Redis pub/sub channel `<prefix>:<queue>:control`.
+1. Dispatches a broadcast cancellation control message over the dedicated Redis pub/sub channel `<prefix>:<queue>:control` using the length-prefixed wire format `CANCEL_LEN:<jobIdLen>:<jobId>:<reason>` (safe for job IDs containing colons; legacy `CANCEL:` messages are still accepted).
 2. Every active worker pod across the cluster subscribed to `<queue>:control` receives the broadcast.
 3. If a worker pod is actively executing that specific job ID on a Virtual Thread:
    - It marks `job.isCancelled()` as `true` with the cancellation reason.
@@ -20,7 +20,7 @@ When an application node or administrator cancels a job, OxMQ:
 5. The worker cleans up Redis locks and marks the job as `FAILED` (or discarded).
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-distributed-cancellation.png" alt="Distributed Job Cancellation & Virtual Thread Interruption" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-distributed-cancellation.svg" alt="Distributed Job Cancellation & Virtual Thread Interruption" style="width: 100%; display: block;" />
 </div>
 
 ---

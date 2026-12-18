@@ -34,11 +34,8 @@ OxMQ provides the modern Java ecosystem with the same ergonomic, battle-tested d
 
 ## 🏛️ High-Level Architecture
 
-<div class="oxmq-motion-wrapper">
-  <video autoplay loop muted playsinline style="width: 100%; display: block;" poster="/assets/oxmq-architecture.gif">
-    <source src="/assets/oxmq-architecture.mp4" type="video/mp4" />
-    <img src="/assets/oxmq-architecture.gif" alt="OxMQ Architecture Motion Diagram" style="width: 100%; border-radius: 12px;" />
-  </video>
+<div style="margin: 1.5rem 0; border-radius: 12px; overflow: hidden;">
+  <img src="/assets/oxmq-architecture.svg" alt="OxMQ Architecture Diagram" style="width: 100%; display: block;" />
 </div>
 
 

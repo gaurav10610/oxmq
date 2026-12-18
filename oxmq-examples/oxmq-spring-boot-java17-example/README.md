@@ -64,7 +64,7 @@ mvn spring-boot:run -pl oxmq-examples/oxmq-spring-boot-java17-example
 
 ### Run with Java 21 (Virtual Threads)
 ```bash
-sdk use java 21.0.0.0+35-tem
+sdk use java 21.0.x-tem
 mvn spring-boot:run -pl oxmq-examples/oxmq-spring-boot-java17-example
 ```
 

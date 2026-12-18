@@ -15,7 +15,7 @@ OxMQ includes **`OxmqRelay`**: a lightweight, ultra-fast distributed pub/sub rou
 ## 1. Architectural Highlights
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-distributed-relay.png" alt="Distributed Relay & Hierarchical Topic Routing Engine" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-distributed-relay.svg" alt="Distributed Relay & Hierarchical Topic Routing Engine" style="width: 100%; display: block;" />
 </div>
 
 ### Core Features:
@@ -120,8 +120,12 @@ public class ClusterCacheService {
 
 ---
 
-## 4. Performance & Wire Characteristics
+## 4. Runtime & Wire Characteristics
 
-- **Throughput:** Capable of routing $> 150,000 \text{ msg/sec}$ over local Redis pub/sub.
-- **Memory Footprint:** Ephemeral memory only; non-retained messages are dispatched directly in Redis memory without persistent storage.
-- **Zero Third-Party Broker:** Avoids running a separate NATS or RabbitMQ broker when Redis is already part of your infrastructure.
+- **Redis Keyspace (default prefix `bull:relay`):**
+  - Broadcast channel: `<prefix>:events` (single shared Pub/Sub channel per prefix)
+  - Retained snapshots: `<prefix>:retained:<topic>` indexed in `<prefix>:retained_topics` (avoids blocking `KEYS` scans)
+  - Node heartbeat leases: `<prefix>:nodes:<nodeId>` (15-second TTL renewed every 5 seconds)
+- **Ordered Off-Netty Dispatch:** Incoming Pub/Sub messages are handed off from Lettuce's Netty I/O thread to a dedicated single-thread FIFO executor, preserving delivery order without stalling the I/O event loop.
+- **Ref-Counted Subscriptions & Deduplication:** Multiple local pattern subscribers share one Redis subscription; each subscription maintains a 2,000-entry LRU message-ID set so retained catch-up and live broadcasts are never delivered twice.
+- **Memory Footprint & Ops Simplicity:** Ephemeral Pub/Sub delivery for non-retained messages—no separate NATS or RabbitMQ cluster needed when Redis is already part of your stack.

@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/reports")
@@ -133,7 +134,7 @@ future.thenAccept(output -> log.info("Job output: {}", output));
 ## 🔬 How It Works Under the Hood
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-request-reply.png" alt="Request-Reply & Dynamic Event Loop Architecture" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-request-reply.svg" alt="Request-Reply & Dynamic Event Loop Architecture" style="width: 100%; display: block;" />
 </div>
 
 ### Race-Free Guarantees

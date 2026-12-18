@@ -10,8 +10,7 @@ When using `oxmq-spring-boot-starter`, configure your broker settings under the 
 
 | Property | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `oxmq.namespace` | `String` | `${spring.application.name}` | Service-level context isolation namespace. Automatically prefixes all queues, workers, keys, events, and DAGs for multi-tenant Redis sharing. |
-| `oxmq.prefix` | `String` | `"bull"` | Underlying Redis key prefix. If `oxmq.namespace` is specified, it takes precedence as the isolation boundary. |
+| `oxmq.prefix` | `String` | `${spring.application.name}` / `"bull"` | Service-level context isolation prefix. Precedence: `oxmq.prefix` → `spring.application.name` → `OXMQ_PREFIX` env → `-Doxmq.prefix` → `"bull"`. |
 | `oxmq.redis.uri` | `String` | `redis://localhost:6379` | Full Redis connection URI (supports `redis://` and `rediss://` for TLS/SSL). |
 | `oxmq.redis.host` | `String` | `localhost` | Redis server hostname (used if `oxmq.redis.uri` is not specified). |
 | `oxmq.redis.port` | `int` | `6379` | Redis server port. |
@@ -19,14 +18,12 @@ When using `oxmq-spring-boot-starter`, configure your broker settings under the 
 | `oxmq.default-concurrency` | `int` | `20` | Default worker concurrency applied to `@OxmqListener` and `@OxmqBatchListener` when unspecified. |
 | `oxmq.virtual-threads` | `boolean` | `true` | Whether to dispatch worker tasks to Java 21 Project Loom Virtual Threads. Transparently falls back to an optimized platform thread pool on Java 17 LTS. |
 | `oxmq.metrics-enabled` | `boolean` | `true` | Exposes native Micrometer counters, timers, and gauges for Prometheus and Spring Boot Actuator. |
-| `oxmq.max-len-events` | `int` | `10000` | Redis stream event trimming threshold (`MAXLEN ~ count`) on the queue's `events` key to prevent unbounded Redis stream growth. |
+| `oxmq.max-len-events` | `int` | `-1` | Redis stream event trimming threshold (`MAXLEN ~ count`) on the queue's `events` key (`-1` disables trimming; set e.g. `10000` in production). |
 | `oxmq.default-job-options.remove-on-complete` | `boolean` | `false` | Whether to immediately purge completed job hashes and logs from Redis upon successful completion. |
 | `oxmq.default-job-options.remove-on-complete-count` | `Integer` | `null` | Max completed jobs retained in Redis sorted set across all queues (auto-inherited if job options are omitted). |
-| `oxmq.default-job-options.remove-on-complete.count` | `Integer` | `null` | Nested object form: Max completed jobs retained in Redis sorted set. |
-| `oxmq.default-job-options.remove-on-complete.age-seconds` | `Long` | `null` | Max age in seconds of completed jobs retained in Redis before automatic eviction. |
+| `oxmq.default-job-options.remove-on-complete-age-seconds` | `Long` | `null` | Max age in seconds of completed jobs retained in Redis before automatic eviction. |
 | `oxmq.default-job-options.remove-on-fail` | `boolean` | `false` | Whether to immediately purge failed job hashes from Redis upon terminal failure. |
 | `oxmq.default-job-options.remove-on-fail-count` | `Integer` | `null` | Max failed jobs retained in Redis sorted set for Dead-Letter auditing (e.g. `100`). |
-| `oxmq.default-job-options.remove-on-fail.count` | `Integer` | `null` | Nested object form: Max failed jobs retained in Redis sorted set. |
 | `oxmq.default-job-options.remove-on-fail-age-seconds` | `Long` | `null` | Max age in seconds of failed jobs retained in Redis before automatic eviction. |
 
 ### Complete `application.yml` Example
@@ -34,10 +31,10 @@ When using `oxmq-spring-boot-starter`, configure your broker settings under the 
 ```yaml
 spring:
   application:
-    name: order-service             # Automatically inherited as oxmq.namespace!
+    name: order-service             # Automatically inherited as oxmq.prefix!
 
 oxmq:
-  namespace: order-service         # Explicit context isolation boundary
+  prefix: order-service            # Optional explicit context isolation override
   redis:
     uri: redis://shared-redis-cluster:6379
   default-concurrency: 50          # 50 Virtual Threads per listener by default

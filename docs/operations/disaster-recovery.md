@@ -9,7 +9,7 @@ This guide details OxMQ's **Disaster Recovery (DR) Architecture**, Kubernetes li
 ## 🏛️ Failure Modes & Recovery Architecture
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-disaster-recovery.png" alt="Disaster Recovery & Cloud Chaos Resilience Architecture" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-disaster-recovery.svg" alt="Disaster Recovery & Cloud Chaos Resilience Architecture" style="width: 100%; display: block;" />
 </div>
 
 ---
@@ -81,7 +81,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: oxdoc-worker
-          image: ghcr.io/gaurav10610/oxdoc-365:1.10.0
+          image: oxdoc-365:1.11.0 # Build locally from oxmq-examples/oxdoc-365
           lifecycle:
             preStop:
               exec:

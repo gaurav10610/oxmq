@@ -1,6 +1,6 @@
 # BullMQ Wire Compatibility & Cross-Language Interop
 
-OxMQ is architected with **100% wire and protocol compatibility with BullMQ v5 and v6**.
+OxMQ executes **64 unmodified upstream BullMQ v6.7.16 Lua scripts** (+ **72 shared includes**) alongside **12 isolated Apache 2.0 extensions** (`lua/extensions/`).
 
 This means you can produce jobs in TypeScript/Node.js and consume them in Java with OxMQ, or produce jobs in Java with OxMQ and consume them with BullMQ in Python or Node.js.
 
@@ -19,9 +19,24 @@ OxMQ uses the exact same Redis key hierarchy and data structures as BullMQ:
 | `bull:<queue>:waiting-children` | Sorted Set | Parent DAG jobs waiting on child completion |
 | `bull:<queue>:completed` | Sorted Set | Successfully finished jobs scored by timestamp |
 | `bull:<queue>:failed` | Sorted Set | Failed jobs scored by failure timestamp |
-| `bull:<queue>:<jobId>` | Hash | Job metadata (`name`, `data`, `opts`, `progress`, `returnvalue`, `attemptsMade`) |
+| `bull:<queue>:<jobId>` | Hash | Job metadata using compact BullMQ v6.7.16 fields (`name`, `data`, `opts`, `pro`, `pb`, `ats`, `atm`, `rjk`, `deid`, `gid`/`groupKey`, `parentKey`, `progress`, `returnvalue`, `failedReason`) |
 | `bull:<queue>:events` | Stream | Real-time event notifications (`XADD`) |
-| `bull:<queue>:limiter` | Sorted Set | Sliding window rate limiter state |
+| `bull:<queue>:limiter` | String | Fixed-window rate limiter counter (`INCR` + `PEXPIRE`) |
+
+### Compact BullMQ v6.7.16 Hash Field Mapping
+
+OxMQ normalizes both compact BullMQ v6.7.16 keys and legacy long keys into Java model properties:
+
+| Redis Hash Field | Legacy Alias | Java Property (`Job`) |
+| :--- | :--- | :--- |
+| `pro` | `processedOn` | `processedOn` |
+| `pb` | — | `processedBy` |
+| `ats` | `attemptsStarted` | `attemptsStarted` |
+| `atm` | `attemptsMade` | `attemptsMade` |
+| `rjk` | `repeatJobKey` | `repeatJobKey` |
+| `deid` | — | deduplication ID (`deid`) |
+| `gid` / `groupKey` | `groupKey` | `groupKey` (extension) |
+| `opts` JSON | — | `opts` (also carries `traceparent`, `tracestate`, and `telemetry`) |
 
 ---
 

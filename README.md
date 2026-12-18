@@ -29,19 +29,15 @@
 
 ---
 
+<p align="center">
+  <img src="docs/public/assets/oxmq-architecture.svg" alt="OxMQ Distributed Job &amp; Workflow Engine Architecture" width="100%">
+</p>
+
 ## Why OxMQ?
 
 **OxMQ** brings [BullMQ](https://github.com/taskforcesh/bullmq)'s proven Redis architecture to **Java 17+ and Java 21+ (Project Loom)** without requiring a Node.js worker fleet.
 
 OxMQ executes **64 unmodified upstream BullMQ v6.7.16 command Lua scripts** (plus **72 unmodified shared includes**, verified byte-for-byte via SHA-256) directly inside Redis, keeping upstream syncs effortless via `./scripts/sync-bullmq-lua.sh --verify`. On top of that, **12 isolated Apache 2.0 extension scripts** (`lua/extensions/`) deliver the multi-tenant capabilities typically gated behind BullMQ Pro — fair round-robin **Virtual Queue Groups**, windowed per-group rate limits, **atomic batch dequeue with group affinity**, and **partial batch failures** — all free under Apache 2.0.
-
-```mermaid
-flowchart LR
-    P["Java / Spring Boot Producers<br/>(or Node.js BullMQ)"] -->|enqueue| R[("Redis 6.2+ / 7.x<br/>bull:&lt;queue&gt;:*")]
-    R -->|64 unmodified BullMQ v6.7.16 Lua<br/>+ 12 Apache 2.0 group/batch Lua| W["OxMQ Workers<br/>(Java 21 Loom / Java 17 Pool)"]
-    R -.-> BB["Bull-Board Web UI"]
-    W -.-> OT["Micrometer / Prometheus<br/>& W3C Trace Context"]
-```
 
 ---
 

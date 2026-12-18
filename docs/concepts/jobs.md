@@ -545,7 +545,7 @@ OxmqWorker<Object> worker = OxmqWorker.builder()
 OxMQ natively supports W3C distributed tracing standards (`traceparent` and `tracestate`), allowing distributed traces to flow seamlessly across microservice boundaries, queues, and DAG dependencies:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-distributed-tracing.png" alt="OpenTelemetry W3C Distributed Tracing Protocol" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-distributed-tracing.svg" alt="OpenTelemetry W3C Distributed Tracing Protocol" style="width: 100%; display: block;" />
 </div>
 
 ```java

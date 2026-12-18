@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Request-Reply Async Pattern">
+  <title>Request-Reply Async Pattern</title>
+  <desc>Race-free completion retrieval via QueueEvents Redis Stream multiplexing and isFinished-3.lua fallback.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="460" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#C084FC">MESSAGING PATTERN</text>
+    <line x1="195.39999999999998" y1="38" x2="227.39999999999998" y2="38" stroke="#C084FC" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="1016" y="22" width="140" height="28" rx="14" fill="#C084FC" fill-opacity="0.13" stroke="#C084FC" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1031" cy="36" r="4" fill="#C084FC"/>
+    <text x="1042" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#C084FC">REQUEST-REPLY</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">Request-Reply &amp; Non-Blocking Stream Await</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Race-free job result retrieval combining QueueEvents Redis Streams with atomic isFinished-3.lua checks</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="256" height="238" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="256" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. Caller / Controller</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Sync or CompletableFuture</text>
+  </g>
+  <g>
+    <rect x="60" y="198" width="224" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="206" width="3" height="52" rx="1.5" fill="#38BDF8"/>
+    <text x="74" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Submit Job</text>
+    <text x="74" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Job&lt;?&gt; j = queue.add(&quot;calc&quot;, d);</text>
+    <text x="74" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">or oxmqTemplate.send(...)</text>
+  </g>
+  <g>
+    <rect x="60" y="278" width="224" height="70" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="286" width="3" height="54" rx="1.5" fill="#C084FC"/>
+    <text x="74" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Await Result (No Polling)</text>
+    <text x="74" y="318" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">waitUntilFinished(id, ev, dur)</text>
+    <text x="74" y="334" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">waitUntilFinishedAsync(id, ev)</text>
+    <text x="74" y="350" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">  .orTimeout(20, SECONDS)</text>
+  </g>
+  <g>
+    <rect x="340" y="128" width="248" height="238" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="340" y="128" width="248" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="360" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Atomic Fast Path</text>
+    <text x="360" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">isFinished-3.lua</text>
+  </g>
+  <g>
+    <rect x="356" y="198" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="356" y="206" width="3" height="52" rx="1.5" fill="#34D399"/>
+    <text x="370" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Already Finished?</text>
+    <text x="370" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Returns 1 (result) or 2 (error)</text>
+    <text x="370" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">O(1) immediate completion</text>
+  </g>
+  <g>
+    <rect x="356" y="278" width="216" height="70" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="356" y="286" width="3" height="54" rx="1.5" fill="#FBBF24"/>
+    <text x="370" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Still In Flight?</text>
+    <text x="370" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Registers CompletableFuture in</text>
+    <text x="370" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">pending map + checks fallback</text>
+    <text x="370" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">on timeout/error</text>
+  </g>
+  <g>
+    <rect x="628" y="128" width="248" height="238" rx="12" fill="#111A2E" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="628" y="128" width="248" height="4" rx="2" fill="#60A5FA" fill-opacity="0.85"/>
+    <text x="648" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#60A5FA">3. QueueEvents Stream</text>
+    <text x="648" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">bull:&lt;q&gt;:events</text>
+  </g>
+  <g>
+    <rect x="644" y="198" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="644" y="206" width="3" height="52" rx="1.5" fill="#60A5FA"/>
+    <text x="658" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Single XREAD Loop</text>
+    <text x="658" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Multiplexes all waiting futures</text>
+    <text x="658" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">over one stream reader</text>
+  </g>
+  <g>
+    <rect x="644" y="278" width="216" height="70" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="644" y="286" width="3" height="54" rx="1.5" fill="#38BDF8"/>
+    <text x="658" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Safe Lifecycle</text>
+    <text x="658" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Auto-removes completed futures</text>
+    <text x="658" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">via 2-arg computeIfPresent</text>
+    <text x="658" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Reconnects on stream errors</text>
+  </g>
+  <g>
+    <rect x="916" y="128" width="240" height="238" rx="12" fill="#111A2E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="916" y="128" width="240" height="4" rx="2" fill="#34D399" fill-opacity="0.85"/>
+    <text x="936" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#34D399">4. Worker Completion</text>
+    <text x="936" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">moveToFinished-14.lua</text>
+  </g>
+  <g>
+    <rect x="932" y="198" width="208" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="932" y="206" width="3" height="52" rx="1.5" fill="#34D399"/>
+    <text x="946" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Atomic Emit</text>
+    <text x="946" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Sets returnvalue / failedReason</text>
+    <text x="946" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">XADD completed / failed event</text>
+  </g>
+  <g>
+    <rect x="932" y="278" width="208" height="70" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="932" y="286" width="3" height="54" rx="1.5" fill="#C084FC"/>
+    <text x="946" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Resolve Caller</text>
+    <text x="946" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Future completes immediately</text>
+    <text x="946" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">with typed return value or</text>
+    <text x="946" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">remote error message</text>
+  </g>
+  <line x1="302" y1="250" x2="338" y2="250" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <line x1="590" y1="250" x2="626" y2="250" stroke="#F87171" stroke-width="1.8" marker-end="url(#arrRose)"/>
+  <line x1="878" y1="250" x2="914" y2="250" stroke="#60A5FA" stroke-width="1.8" marker-end="url(#arrBlue)"/>
+  <g>
+    <rect x="44" y="388" width="1112" height="46" rx="10" fill="#C084FC" fill-opacity="0.08" stroke="#C084FC" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="416" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#C084FC">Zero Race Condition: </tspan>Registering the stream listener plus atomic isFinished-3.lua fallback ensures completion is never missed
+    </text>
+    <text x="1136" y="416" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">isFinished-3.lua</text>
+  </g>
+</svg>
