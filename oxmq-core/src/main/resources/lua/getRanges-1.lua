@@ -1,7 +1,9 @@
 --[[
   Get job ids per provided states
+
     Input:
       KEYS[1]    'prefix'
+
       ARGV[1]    start
       ARGV[2]    end
       ARGV[3]    asc
@@ -13,6 +15,7 @@ local rangeStart = tonumber(ARGV[1])
 local rangeEnd = tonumber(ARGV[2])
 local asc = ARGV[3]
 local results = {}
+
 local function getRangeInList(listKey, asc, rangeStart, rangeEnd, results)
   if asc == "1" then
     local modifiedRangeStart
@@ -22,11 +25,13 @@ local function getRangeInList(listKey, asc, rangeStart, rangeEnd, results)
     else
       modifiedRangeStart = -(rangeStart + 1)
     end
+
     if rangeEnd == -1 then
       modifiedRangeEnd = 0
     else
       modifiedRangeEnd = -(rangeEnd + 1)
     end
+
     results[#results+1] = rcall("LRANGE", listKey,
       modifiedRangeEnd,
       modifiedRangeStart)
@@ -34,6 +39,7 @@ local function getRangeInList(listKey, asc, rangeStart, rangeEnd, results)
     results[#results+1] = rcall("LRANGE", listKey, rangeStart, rangeEnd)
   end
 end
+
 for i = 4, #ARGV do
   local stateKey = prefix .. ARGV[i]
   if ARGV[i] == "wait" or ARGV[i] == "paused" then
@@ -60,4 +66,5 @@ for i = 4, #ARGV do
     end
   end
 end
+
 return results
