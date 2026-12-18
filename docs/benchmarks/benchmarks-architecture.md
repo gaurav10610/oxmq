@@ -84,14 +84,17 @@ For full capacity sizing formulas, cloud cost budgeting, and detailed charts, se
 You can execute the scale runner directly on your machines:
 
 ```bash
-# Run full scale & DAG benchmark suite
-./mvnw compile exec:java -pl oxmq-benchmarks \
-  -Dexec.mainClass="io.oxmq.benchmarks.DagScaleBenchmarkRunner"
+# Run full scale & DAG benchmark suite (flushes target DB — only run against a dedicated Redis instance)
+mvn compile exec:java -pl oxmq-benchmarks \
+  -Dexec.mainClass="io.oxmq.benchmarks.DagScaleBenchmarkRunner" \
+  -Doxmq.benchmark.allowFlushDb=true
 
 # Run inflection point & degradation benchmark suite
-./mvnw compile exec:java -pl oxmq-benchmarks \
-  -Dexec.mainClass="io.oxmq.benchmarks.InflectionPointBenchmarkRunner"
+mvn compile exec:java -pl oxmq-benchmarks \
+  -Dexec.mainClass="io.oxmq.benchmarks.InflectionPointBenchmarkRunner" \
+  -Doxmq.benchmark.allowFlushDb=true
 
-# Run JMH microbenchmarks
-java -jar oxmq-benchmarks/target/oxmq-benchmarks-1.10.0.jar
+# Build and run JMH microbenchmarks (shaded JAR)
+mvn clean package -pl oxmq-benchmarks -DskipTests
+java -jar oxmq-benchmarks/target/benchmarks.jar
 ```

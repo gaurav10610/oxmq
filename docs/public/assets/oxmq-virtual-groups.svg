@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="OxMQ Virtual Queue Groups">
+  <title>OxMQ Virtual Queue Groups</title>
+  <desc>Fair circular round-robin scheduling with exact Redis group key topology and Apache 2.0 extension scripts.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="540" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="540" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="540" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="540" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="538.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#34D399">MULTI-TENANT SCHEDULING</text>
+    <line x1="244.6" y1="38" x2="276.6" y2="38" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="916.8" y="22" width="239.2" height="28" rx="14" fill="#34D399" fill-opacity="0.13" stroke="#34D399" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="931.8" cy="36" r="4" fill="#34D399"/>
+    <text x="942.8" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#34D399">APACHE 2.0 • NO PRO PAYWALL</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">Virtual Queue Groups &amp; Fair Round-Robin</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Per-tenant isolation, intra-group priority, concurrency caps, delayed jobs, and windowed quotas in one Redis queue</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="300" height="318" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="300" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. Tenant Producers</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Tagged via GroupOptions</text>
+  </g>
+  <g>
+    <rect x="62" y="198" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="206" width="3" height="48" rx="1.5" fill="#38BDF8"/>
+    <text x="76" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Tenant Alpha (Noisy Neighbor)</text>
+    <rect x="270.0" y="207" width="46.0" height="18" rx="9" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="293.0" y="219.5" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" fill="#38BDF8" text-anchor="middle">alpha</text>
+    <text x="76" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">10,000 burst jobs (priority 0 FIFO)</text>
+    <text x="76" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Optional maxSize backlog bound</text>
+  </g>
+  <g>
+    <rect x="62" y="276" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="284" width="3" height="48" rx="1.5" fill="#34D399"/>
+    <text x="76" y="298.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Tenant Beta (VIP SLA)</text>
+    <rect x="276.4" y="285" width="39.6" height="18" rx="9" fill="#34D399" fill-opacity="0.14" stroke="#34D399" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="296.2" y="297.5" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" fill="#34D399" text-anchor="middle">beta</text>
+    <text x="76" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Steady stream + priority 1 jobs</text>
+    <text x="76" y="332" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">priority * 2^32 + counter encoding</text>
+  </g>
+  <g>
+    <rect x="62" y="354" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="362" width="3" height="48" rx="1.5" fill="#C084FC"/>
+    <text x="76" y="376.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Tenant Gamma (Delayed / Throttled)</text>
+    <rect x="270.0" y="363" width="46.0" height="18" rx="9" fill="#C084FC" fill-opacity="0.14" stroke="#C084FC" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="293.0" y="375.5" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" fill="#C084FC" text-anchor="middle">gamma</text>
+    <text x="76" y="394" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">delayMs &gt; 0 -&gt; groups:delayed</text>
+    <text x="76" y="410" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Windowed quota: maxJobs:durationMs</text>
+  </g>
+  <g>
+    <rect x="400" y="128" width="400" height="318" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="400" y="128" width="400" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="420" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Exact Redis Group Keyspace</text>
+    <text x="420" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">lua/extensions/ (isolated from BullMQ)</text>
+  </g>
+  <g>
+    <rect x="418" y="198" width="364" height="62" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="206" width="3" height="46" rx="1.5" fill="#34D399"/>
+    <text x="432" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Circular Rotation Ring &amp; State Sets</text>
+    <text x="432" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:groups:waiting  [LIST: RPOPLPUSH]</text>
+    <text x="432" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">groups:{paused, maxed, limited, delayed}</text>
+  </g>
+  <g>
+    <rect x="418" y="272" width="364" height="62" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="280" width="3" height="46" rx="1.5" fill="#38BDF8"/>
+    <text x="432" y="294.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Per-Group Queues</text>
+    <text x="432" y="312" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:groups:&lt;groupId&gt;             [FIFO LIST]</text>
+    <text x="432" y="328" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:groups:&lt;groupId&gt;:prioritized [ZSET]</text>
+  </g>
+  <g>
+    <rect x="418" y="346" width="364" height="80" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="354" width="3" height="64" rx="1.5" fill="#FBBF24"/>
+    <text x="432" y="368.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Concurrency &amp; Quota Metadata</text>
+    <text x="432" y="386" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:groups:active:count          [HASH]</text>
+    <text x="432" y="402" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:groups:concurrency           [HASH]</text>
+    <text x="432" y="418" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">groups:&lt;groupId&gt;:limit / :limit:count [STRING]</text>
+  </g>
+  <g>
+    <rect x="856" y="128" width="300" height="318" rx="12" fill="#111A2E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="856" y="128" width="300" height="4" rx="2" fill="#34D399" fill-opacity="0.85"/>
+    <text x="876" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#34D399">3. Worker Guarantees</text>
+    <text x="876" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Atomic per-group Lua arbitration</text>
+  </g>
+  <g>
+    <rect x="874" y="198" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="206" width="3" height="48" rx="1.5" fill="#34D399"/>
+    <text x="888" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">O(1) Fair Scheduling</text>
+    <text x="888" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Alpha burst never starves Beta/Gamma</text>
+    <text x="888" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveToActiveGroup-8.lua rotation</text>
+  </g>
+  <g>
+    <rect x="874" y="276" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="284" width="3" height="48" rx="1.5" fill="#FBBF24"/>
+    <text x="888" y="298.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Rate Limits &amp; Cooldowns</text>
+    <text x="888" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">2-arg: immediate cooldown (limited)</text>
+    <text x="888" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">3-arg: persistent windowed quota</text>
+  </g>
+  <g>
+    <rect x="874" y="354" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="362" width="3" height="48" rx="1.5" fill="#60A5FA"/>
+    <text x="888" y="376.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Deadlock-Safe Recovery</text>
+    <text x="888" y="394" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">decrementGroupActive-5 clears maxed</text>
+    <text x="888" y="410" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">repairGroup-6 self-heals crashes</text>
+  </g>
+  <line x1="346" y1="278" x2="398" y2="278" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <text x="372.0" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#38BDF8" text-anchor="middle">addGroup</text>
+  <line x1="802" y1="278" x2="854" y2="278" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrEmerald)"/>
+  <text x="828.0" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#34D399" text-anchor="middle">RPOPLPUSH</text>
+  <g>
+    <rect x="44" y="468" width="1112" height="46" rx="10" fill="#34D399" fill-opacity="0.08" stroke="#34D399" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="496" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#34D399">Java API: </tspan>Pass GroupOptions via JobOptions.builder().group(GroupOptions.builder().id(&quot;tenant-a&quot;).priority(1).maxSize(1000).build())
+    </text>
+    <text x="1136" y="496" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">addGroupJob-9.lua</text>
+  </g>
+</svg>

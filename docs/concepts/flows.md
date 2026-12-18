@@ -17,7 +17,7 @@ A parent task cannot execute until **all** of its dependent child tasks have com
 
 ### Execution Lifecycle
 
-1. **Atomic Insertion**: The entire workflow tree is enqueued atomically in Redis using BullMQ's `addParentJob-6.lua` and `addChildren-4.lua`.
+1. **Race-Free Insertion (BullMQ v6.7+)**: `FlowProducer` inserts parents via `addParentJob-6.lua` with `deferParentRelease=true`, enqueues all child jobs (`addStandardJob-9.lua` / `addDelayedJob-6.lua` / `addPrioritizedJob-9.lua`), and then calls `releaseParentIfNoPendingDependencies-2.lua` so parents never release prematurely before all children are linked.
 2. **Child Processing**: Leaf child tasks are immediately placed in the `WAITING` state across their target queues and claimed by parallel workers.
 3. **Parent in `WAITING_CHILDREN`**: The parent job enters the `WAITING_CHILDREN` sorted set with an internal dependency counter tracking pending children.
 4. **Result Passing**: As each child job completes, its return value is stored in Redis under the parent's processed results hash: `bull:<parentQueue>:<parentId>:processed`.
@@ -169,9 +169,8 @@ When retrying failed child tasks across your cluster, BullMQ v6's `moveJobsToWai
 ```java
 // Retrying failed child jobs automatically preserves parent DAG dependencies
 long retried = queue.retryJobs(RetryJobsOptions.builder()
-    .state("failed")
+    .state(JobState.FAILED)
     .count(50)
-    .resetAttemptsMade(true)
     .build()
 );
 ```
@@ -197,7 +196,7 @@ System.out.println("Has failures: " + deps.hasFailures());
 Job<WorkflowRequest> parentJob = queue.getJob(parentJobId);
 JobDependencies depsFromJob = parentJob.getDependencies();
 
-// 2. Hierarchical Workflow Tree Inspection (Mirrors BullMQ Pro FlowProducer.getFlow / job.getFlow)
+// 2. Hierarchical Workflow Tree Inspection (Mirrors BullMQ FlowProducer.getFlow / job.getFlow — MIT OSS)
 JobNode workflowTree = queue.getFlow(parentJobId); // Default depth: 10
 // Or with custom depth:
 JobNode shallowTree = queue.getFlow(parentJobId, 3);

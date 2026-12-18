@@ -19,7 +19,7 @@ Developer ergonomics are paramount. Asking developers to repeat a `namespace` or
 OxMQ introduces the **"Define Once at Service Level, Inherit Everywhere"** pattern:
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-namespace-hierarchy.png" alt="7-Tier Namespace Precedence & Cluster Hash-Tag Pinning" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-namespace-hierarchy.svg" alt="7-Tier Namespace Precedence & Cluster Hash-Tag Pinning" style="width: 100%; display: block;" />
 </div>
 
 1. **Auto-Detected from Spring Boot**: If your microservice defines `spring.application.name=billing-service`, OxMQ automatically uses `billing-service` as the Redis namespace prefix for every single queue, worker, batch processor, DAG workflow, and Actuator health check.

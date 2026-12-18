@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Lock Extender and StalledJobSentinel">
+  <title>Lock Extender and StalledJobSentinel</title>
+  <desc>Heartbeat lock extension via extendLock-2/extendLocks-1 paired with moveStalledJobsToWait-9 recovery.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="460" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#FBBF24">RELIABILITY PROTOCOL</text>
+    <line x1="220.0" y1="38" x2="252.0" y2="38" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="1015.6" y="22" width="140.39999999999998" height="28" rx="14" fill="#FBBF24" fill-opacity="0.13" stroke="#FBBF24" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1030.6" cy="36" r="4" fill="#FBBF24"/>
+    <text x="1041.6" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#FBBF24">FAULT TOLERANT</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">LockExtender &amp; StalledJobSentinel Architecture</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Separate I/O heartbeat &amp; lightweight timeout schedulers keep healthy jobs alive and recover crashed pods fast</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="336" height="238" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="336" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. Worker &amp; LockExtender</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Heartbeat renewal</text>
+  </g>
+  <g>
+    <rect x="62" y="198" width="300" height="46" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="206" width="3" height="30" rx="1.5" fill="#38BDF8"/>
+    <text x="76" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Claims Lock on Dequeue</text>
+    <text x="76" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveToActive-11.lua (default TTL: 30s)</text>
+  </g>
+  <g>
+    <rect x="62" y="254" width="300" height="46" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="262" width="3" height="30" rx="1.5" fill="#60A5FA"/>
+    <text x="76" y="276.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Periodic Renewal (lockDuration / 2)</text>
+    <text x="76" y="294" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">extendLock-2.lua / extendLocks-1.lua</text>
+  </g>
+  <g>
+    <rect x="62" y="310" width="300" height="42" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="318" width="3" height="26" rx="1.5" fill="#64748B"/>
+    <text x="76" y="335.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">WatchdogScheduler splits I/O vs timeout timers</text>
+  </g>
+  <g>
+    <rect x="432" y="128" width="336" height="238" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="432" y="128" width="336" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="452" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Redis Lock &amp; Active Keys</text>
+    <text x="452" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">BullMQ v6.7.16 schema</text>
+  </g>
+  <g>
+    <rect x="450" y="198" width="300" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="450" y="206" width="3" height="32" rx="1.5" fill="#FBBF24"/>
+    <text x="464" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Active Job Lock Token</text>
+    <text x="464" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:&lt;id&gt;:lock  (PEXPIRE 30000 ms)</text>
+  </g>
+  <g>
+    <rect x="450" y="256" width="300" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="450" y="264" width="3" height="32" rx="1.5" fill="#F87171"/>
+    <text x="464" y="278.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Stalled Check Debounce</text>
+    <text x="464" y="296" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">bull:&lt;q&gt;:stalled-check  (30s window)</text>
+  </g>
+  <g>
+    <rect x="450" y="314" width="300" height="40" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="450" y="322" width="3" height="24" rx="1.5" fill="#64748B"/>
+    <text x="464" y="338.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">bull:&lt;q&gt;:active  +  bull:&lt;q&gt;:stalled</text>
+  </g>
+  <g>
+    <rect x="820" y="128" width="336" height="238" rx="12" fill="#111A2E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="820" y="128" width="336" height="4" rx="2" fill="#34D399" fill-opacity="0.85"/>
+    <text x="840" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#34D399">3. StalledJobSentinel</text>
+    <text x="840" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Orphan recovery loop</text>
+  </g>
+  <g>
+    <rect x="838" y="198" width="300" height="46" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="838" y="206" width="3" height="30" rx="1.5" fill="#34D399"/>
+    <text x="852" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Cluster-Wide Sweep</text>
+    <text x="852" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveStalledJobsToWait-9.lua</text>
+  </g>
+  <g>
+    <rect x="838" y="254" width="300" height="46" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="838" y="262" width="3" height="30" rx="1.5" fill="#60A5FA"/>
+    <text x="852" y="276.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Detects Expired Locks</text>
+    <text x="852" y="294" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Moves dead jobs back to wait</text>
+  </g>
+  <g>
+    <rect x="838" y="310" width="300" height="42" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="838" y="318" width="3" height="26" rx="1.5" fill="#64748B"/>
+    <text x="852" y="335.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Fails job after maxStalledCount (default: 2)</text>
+  </g>
+  <line x1="382" y1="250" x2="430" y2="250" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <text x="406.0" y="242" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#38BDF8" text-anchor="middle">EXT</text>
+  <line x1="770" y1="250" x2="818" y2="250" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrEmerald)"/>
+  <text x="794.0" y="242" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#34D399" text-anchor="middle">SCAN</text>
+  <g>
+    <rect x="44" y="388" width="1112" height="46" rx="10" fill="#FBBF24" fill-opacity="0.08" stroke="#FBBF24" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="416" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#FBBF24">Dual-Safety Guarantee: </tspan>Healthy slow jobs renew locks indefinitely while SIGKILL&#x27;d workers release locks automatically on TTL expiry
+    </text>
+    <text x="1136" y="416" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">WatchdogScheduler.java</text>
+  </g>
+</svg>

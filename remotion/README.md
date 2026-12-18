@@ -1,6 +1,8 @@
 # OxMQ Remotion Motion Graphics & Video Engine
 
-This directory contains the automated **Remotion** video generation pipeline for **OxMQ**, producing programmatic 1080p motion architecture diagrams and conceptual videos for the documentation and README.
+This directory contains the optional **Remotion** video generation pipeline for **OxMQ**, producing programmatic 1080p motion videos (`*.mp4` / `*.gif`).
+
+> **Static Architecture Diagrams:** All 11 crisp dark-theme vector SVG diagrams in `docs/public/assets/*.svg` are generated deterministically by [`scripts/generate-diagrams.py`](../scripts/generate-diagrams.py) instead of Remotion still frames.
 
 ---
 

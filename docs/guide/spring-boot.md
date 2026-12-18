@@ -6,51 +6,9 @@ The `oxmq-spring-boot-starter` module provides full auto-configuration, native c
 
 ## 📦 Dependency
 
+> **Current Distribution:** OxMQ `v1.11.0` is published via **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)** (Maven Central publication is not yet active).
+
 ::: code-group
-
-```xml [Maven Central (Recommended)]
-<dependencies>
-    <dependency>
-        <groupId>io.github.gaurav10610</groupId>
-        <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-```kotlin [Gradle (Maven Central)]
-dependencies {
-    implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.10.0")
-}
-```
-
-```xml [Maven (JitPack)]
-<repositories>
-    <repository>
-        <id>jitpack.io</id>
-        <url>https://jitpack.io</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <dependency>
-        <groupId>com.github.gaurav10610.oxmq</groupId>
-        <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-```kotlin [Gradle (JitPack)]
-repositories {
-    mavenCentral()
-    maven { url = uri("https://jitpack.io") }
-}
-
-dependencies {
-    implementation("com.github.gaurav10610.oxmq:oxmq-spring-boot-starter:1.10.0")
-}
-```
 
 ```xml [Maven (GitHub Packages)]
 <!-- In your pom.xml -->
@@ -65,11 +23,11 @@ dependencies {
     <dependency>
         <groupId>io.github.gaurav10610</groupId>
         <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
+        <version>1.11.0</version>
     </dependency>
 </dependencies>
 
-<!-- Requires GitHub PAT with read:packages in ~/.m2/settings.xml -->
+<!-- Requires a GitHub PAT with read:packages in ~/.m2/settings.xml -->
 ```
 
 ```kotlin [Gradle (GitHub Packages)]
@@ -85,11 +43,20 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.10.0")
+    implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0")
 }
 ```
 
+```bash [Build Locally]
+git clone https://github.com/gaurav10610/oxmq.git
+cd oxmq
+mvn -N install -DskipTests
+mvn install -pl oxmq-core,oxmq-spring-boot-starter -DskipTests
+```
+
 :::
+
+> 💡 **Pre-built Release JARs:** Download `oxmq-core-1.11.0.jar` and `oxmq-spring-boot-starter-1.11.0.jar` from [GitHub Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0).
 
 ---
 

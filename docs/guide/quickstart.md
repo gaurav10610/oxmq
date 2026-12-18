@@ -18,51 +18,9 @@ docker run -d --name oxmq-redis -p 6379:6379 redis:7-alpine
 
 ## 📦 1. Add Dependency
 
+> **Current Distribution:** OxMQ `v1.11.0` is published via **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)** (Maven Central publication is not yet active).
+
 ::: code-group
-
-```xml [Maven Central (Recommended)]
-<dependencies>
-    <dependency>
-        <groupId>io.github.gaurav10610</groupId>
-        <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-```kotlin [Gradle (Maven Central)]
-dependencies {
-    implementation("io.github.gaurav10610:oxmq-core:1.10.0")
-}
-```
-
-```xml [Maven (JitPack)]
-<repositories>
-    <repository>
-        <id>jitpack.io</id>
-        <url>https://jitpack.io</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <dependency>
-        <groupId>com.github.gaurav10610.oxmq</groupId>
-        <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-```kotlin [Gradle (JitPack)]
-repositories {
-    mavenCentral()
-    maven { url = uri("https://jitpack.io") }
-}
-
-dependencies {
-    implementation("com.github.gaurav10610.oxmq:oxmq-core:1.10.0")
-}
-```
 
 ```xml [Maven (GitHub Packages)]
 <!-- In your pom.xml -->
@@ -77,11 +35,11 @@ dependencies {
     <dependency>
         <groupId>io.github.gaurav10610</groupId>
         <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
+        <version>1.11.0</version>
     </dependency>
 </dependencies>
 
-<!-- Requires GitHub PAT with read:packages in ~/.m2/settings.xml -->
+<!-- Requires a GitHub PAT with read:packages in ~/.m2/settings.xml -->
 ```
 
 ```kotlin [Gradle (GitHub Packages)]
@@ -97,13 +55,20 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.gaurav10610:oxmq-core:1.10.0")
+    implementation("io.github.gaurav10610:oxmq-core:1.11.0")
 }
+```
+
+```bash [Build Locally]
+git clone https://github.com/gaurav10610/oxmq.git
+cd oxmq
+mvn -N install -DskipTests
+mvn install -pl oxmq-core -DskipTests
 ```
 
 :::
 
-> 💡 **Standalone JARs:** You can also download pre-built binaries directly from [GitHub Releases v1.10.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.10.0).
+> 💡 **Pre-built Release JARs:** You can also download `oxmq-core-1.11.0.jar` directly from [GitHub Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0).
 
 ---
 

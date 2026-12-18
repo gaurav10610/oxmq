@@ -7,91 +7,12 @@ Welcome to **OxMQ**! OxMQ brings the battle-tested power of **BullMQ** to the Ja
 
 ## 📦 1. Installation
 
-Add OxMQ to your project directly from **Maven Central** (globally available out-of-the-box with zero configuration), **JitPack**, or download standalone JARs from [GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.10.0).
+OxMQ `v1.11.0` is published via **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and pre-built JARs on **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)** (Maven Central publication is not yet active).
 
-### Option 1: Maven Central (Global Standard — Zero Configuration)
-
-Because OxMQ is published to Maven Central under `io.github.gaurav10610`, **no custom repository blocks are needed**. Simply add the dependencies directly:
+### Option 1: GitHub Packages Registry
 
 #### Maven (`pom.xml`)
 ```xml
-<dependencies>
-    <!-- Core Pure Java Engine (Virtual Threads + Redis transport) -->
-    <dependency>
-        <groupId>io.github.gaurav10610</groupId>
-        <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-
-    <!-- Optional: Spring Boot 3 Starter (@OxmqListener, Actuator) -->
-    <dependency>
-        <groupId>io.github.gaurav10610</groupId>
-        <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-#### Gradle (`build.gradle.kts`)
-```kotlin
-dependencies {
-    implementation("io.github.gaurav10610:oxmq-core:1.10.0")
-    // or for Spring Boot 3 applications:
-    // implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.10.0")
-}
-```
-
-### Option 2: JitPack (Zero-Auth GitHub Mirror)
-
-No GitHub token or authentication required. Simply add the JitPack repository:
-
-#### Maven (`pom.xml`)
-```xml
-<repositories>
-    <repository>
-        <id>jitpack.io</id>
-        <url>https://jitpack.io</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <!-- Core Pure Java Engine (Virtual Threads + Redis) -->
-    <dependency>
-        <groupId>com.github.gaurav10610.oxmq</groupId>
-        <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-
-    <!-- Optional: Spring Boot 3 Starter (@OxmqListener, Actuator) -->
-    <dependency>
-        <groupId>com.github.gaurav10610.oxmq</groupId>
-        <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
-    </dependency>
-</dependencies>
-```
-
-#### Gradle (`build.gradle.kts`)
-```kotlin
-repositories {
-    mavenCentral()
-    maven { url = uri("https://jitpack.io") }
-}
-
-dependencies {
-    implementation("com.github.gaurav10610.oxmq:oxmq-core:1.10.0")
-    // or for Spring Boot 3 applications:
-    // implementation("com.github.gaurav10610.oxmq:oxmq-spring-boot-starter:1.10.0")
-}
-```
-
-### Option 2: GitHub Packages Registry
-
-To consume official `io.oxmq` artifacts from GitHub Packages:
-
-#### Maven (`pom.xml` & `~/.m2/settings.xml`)
-```xml
-<!-- In your pom.xml -->
 <repositories>
     <repository>
         <id>github</id>
@@ -100,19 +21,19 @@ To consume official `io.oxmq` artifacts from GitHub Packages:
 </repositories>
 
 <dependencies>
+    <!-- Core Pure Java Engine (Virtual Threads + Redis transport) -->
     <dependency>
         <groupId>io.github.gaurav10610</groupId>
         <artifactId>oxmq-core</artifactId>
-        <version>1.10.0</version>
+        <version>1.11.0</version>
     </dependency>
-    <!-- or for Spring Boot 3: -->
-    <!--
+
+    <!-- Optional: Spring Boot 3 Starter (@OxmqListener, Actuator) -->
     <dependency>
         <groupId>io.github.gaurav10610</groupId>
         <artifactId>oxmq-spring-boot-starter</artifactId>
-        <version>1.10.0</version>
+        <version>1.11.0</version>
     </dependency>
-    -->
 </dependencies>
 ```
 
@@ -143,16 +64,23 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.gaurav10610:oxmq-core:1.10.0")
-    // implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.10.0")
+    implementation("io.github.gaurav10610:oxmq-core:1.11.0")
+    // implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0")
 }
 ```
 
-### Option 3: Pre-built Release JARs
-Direct download links from [GitHub Releases v1.10.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.10.0):
-- [`oxmq-core-1.10.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.10.0/oxmq-core-1.10.0.jar)
-- [`oxmq-spring-boot-starter-1.10.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.10.0/oxmq-spring-boot-starter-1.10.0.jar)
-- [`oxdoc-365-1.10.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.10.0/oxdoc-365-1.10.0.jar)
+### Option 2: Pre-built Release JARs
+Direct download links from [GitHub Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0):
+- [`oxmq-core-1.11.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.11.0/oxmq-core-1.11.0.jar)
+- [`oxmq-spring-boot-starter-1.11.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.11.0/oxmq-spring-boot-starter-1.11.0.jar)
+
+### Option 3: Build & Install Locally
+```bash
+git clone https://github.com/gaurav10610/oxmq.git
+cd oxmq
+mvn -N install -DskipTests
+mvn install -pl oxmq-core,oxmq-spring-boot-starter -DskipTests
+```
 
 ---
 
@@ -401,10 +329,10 @@ OxMQ provides zero-boilerplate autoconfiguration for Spring Boot 3 with native *
 ```yaml
 spring:
   application:
-    name: order-service     # Automatically isolated under order-service:bull:* in shared Redis!
+    name: order-service     # Auto-inherited as OxMQ prefix: order-service:<queue>:*
 
 oxmq:
-  namespace: order-service # Optional explicit override
+  prefix: order-service     # Optional explicit override (defaults to spring.application.name)
   redis:
     uri: redis://localhost:6379
   default-concurrency: 50

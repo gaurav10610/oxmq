@@ -158,13 +158,13 @@ BullMQ's **`reprocessJob-9.lua`** script clears previous errors, checks job prio
 Retry batches of failed or completed jobs across your queue with a single atomic Redis roundtrip:
 
 ```java
+import io.oxmq.model.JobState;
 import io.oxmq.model.RetryJobsOptions;
 
 // Bulk retry up to 500 failed jobs
 long retriedCount = queue.retryJobs(RetryJobsOptions.builder()
-    .state("failed")
+    .state(JobState.FAILED)
     .count(500)
-    .resetAttemptsMade(true)
     .build()
 );
 ```

@@ -11,7 +11,7 @@ This guide details the internal memory architecture of OxMQ, the built-in zero-a
 ## 🏗️ Architecture Overview: Two-Tier Memory Boundary
 
 <div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-  <img src="/assets/oxmq-memory-optimization.png" alt="Two-Tier Memory Optimization Architecture" style="width: 100%; display: block;" />
+  <img src="/assets/oxmq-memory-optimization.svg" alt="Two-Tier Memory Optimization Architecture" style="width: 100%; display: block;" />
 </div>
 
 ---
@@ -19,21 +19,39 @@ This guide details the internal memory architecture of OxMQ, the built-in zero-a
 ## ☕ Part 1: JVM Consumer & Worker Memory Optimizations
 
 ### 1. Poller Hot-Path Zero-Allocation & Key Interning
-In a high-throughput queue pulling 50,000 jobs/sec, parsing Redis `HGETALL` or Lua arrays into hash maps can allocate millions of transient `java.lang.String` objects per second, putting immense pressure on Young Generation (Eden) space and triggering frequent minor GCs.
+Under high polling rates, parsing Redis `HGETALL` or Lua key-value arrays into hash maps allocates transient `java.lang.String` objects on every claimed job, increasing Young Generation (Eden) GC pressure.
 
-OxMQ eliminates this allocation storm via **canonical field key interning**:
-- Standard BullMQ hash keys (`id`, `name`, `data`, `opts`, `progress`, `delay`, `timestamp`, `processedOn`, `finishedOn`, `attemptsMade`, `failedReason`, `stacktrace`, `returnvalue`, `parentKey`, `parent`) are mapped to `static final` interned String references.
-- Hash maps returned from the Redis poller are pre-sized with the exact field capacity (`new HashMap<>(24, 1.0f)`), preventing map rehash and array resizing allocations on every claimed job.
+OxMQ reduces this allocation overhead via **canonical field key interning**:
+- BullMQ v6.7.16 hash keys—including compact aliases (`pro`, `pb`, `atm`, `ats`, `rjk`, `gid`, `deid`) and legacy long names—are mapped to `static final` interned `String` references in `CANONICAL_KEYS`.
+- Hash maps returned from the Redis poller are pre-sized with the exact field capacity (`new HashMap<>(24, 1.0f)`), avoiding rehash and array-resizing allocations on every claimed job.
 
 ```java
-// OxMQ Internals: Zero-allocation canonical key resolution
-private static final Map<String, String> CANONICAL_KEYS = Map.of(
-    "id", "id", "name", "name", "data", "data", "opts", "opts",
-    "progress", "progress", "delay", "delay", "timestamp", "timestamp",
-    "processedOn", "processedOn", "finishedOn", "finishedOn",
-    "attemptsMade", "attemptsMade", "failedReason", "failedReason",
-    "stacktrace", "stacktrace", "returnvalue", "returnvalue",
-    "parentKey", "parentKey", "parent", "parent"
+// OxMQ Internals (OxmqWorker / OxmqBatchWorker): Canonical key normalization
+private static final Map<String, String> CANONICAL_KEYS = Map.ofEntries(
+    Map.entry("name", "name"),
+    Map.entry("data", "data"),
+    Map.entry("opts", "opts"),
+    Map.entry("timestamp", "timestamp"),
+    Map.entry("delay", "delay"),
+    Map.entry("priority", "priority"),
+    Map.entry("attemptsMade", "attemptsMade"),
+    Map.entry("atm", "attemptsMade"),
+    Map.entry("attemptsStarted", "attemptsStarted"),
+    Map.entry("ats", "attemptsStarted"),
+    Map.entry("processedOn", "processedOn"),
+    Map.entry("pro", "processedOn"),
+    Map.entry("finishedOn", "finishedOn"),
+    Map.entry("returnvalue", "returnvalue"),
+    Map.entry("failedReason", "failedReason"),
+    Map.entry("parentKey", "parentKey"),
+    Map.entry("parent", "parent"),
+    Map.entry("progress", "progress"),
+    Map.entry("rjk", "repeatJobKey"),
+    Map.entry("repeatJobKey", "repeatJobKey"),
+    Map.entry("groupKey", "groupKey"),
+    Map.entry("gid", "groupKey"),
+    Map.entry("deid", "deid"),
+    Map.entry("pb", "processedBy")
 );
 ```
 
@@ -84,12 +102,10 @@ Rather than requiring every producer to remember to set `removeOnComplete` on ev
 # application.yml
 oxmq:
   default-job-options:
-    remove-on-complete:
-      count: 1000          # Keep strictly the last 1,000 completed jobs
-      age-seconds: 86400   # Expire completed jobs older than 24 hours
-    remove-on-fail:
-      count: 5000          # Keep last 5,000 failed jobs for incident debugging
-      age-seconds: 604800  # Evict failed jobs older than 7 days
+    remove-on-complete-count: 1000         # Keep strictly the last 1,000 completed jobs
+    remove-on-complete-age-seconds: 86400  # Expire completed jobs older than 24 hours
+    remove-on-fail-count: 5000             # Keep last 5,000 failed jobs for incident debugging
+    remove-on-fail-age-seconds: 604800     # Evict failed jobs older than 7 days
 ```
 
 Or programmatically in plain Java:
@@ -215,8 +231,8 @@ Empirical performance measurements before and after memory optimizations across 
 
 ## 🛠️ Production Memory Tuning Checklist
 
-1. [ ] **Set Default Retention**: Ensure `oxmq.default-job-options.remove-on-complete` is configured so jobs are pruned automatically.
-2. [ ] **Bound Event Streams**: Keep `oxmq.max-len-events` at default (10,000) or adjust based on your Bull-Board monitoring window.
+1. [ ] **Set Default Retention**: Ensure `oxmq.default-job-options.remove-on-complete-count` (or `remove-on-complete-age-seconds`) is configured so jobs are pruned automatically.
+2. [ ] **Bound Event Streams**: Set `oxmq.max-len-events: 10000` (default is `-1`, meaning unbounded) or adjust based on your Bull-Board monitoring window.
 3. [ ] **Enable Virtual Threads**: Set `oxmq.virtual-threads: true` on Java 21+ to eliminate 1MB platform thread stack memory reservations.
 4. [ ] **Configure Redis maxmemory & eviction**:
    ```text

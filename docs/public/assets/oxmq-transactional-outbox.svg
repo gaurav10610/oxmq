@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="Transactional Outbox Pattern">
+  <title>Transactional Outbox Pattern</title>
+  <desc>Opt-in @EnableOxmqOutbox SPI separating business persistence from async Redis job publishing.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="470" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="470" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="470" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="470" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="468.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#C084FC">RESILIENCE PATTERN</text>
+    <line x1="203.6" y1="38" x2="235.6" y2="38" stroke="#C084FC" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="992.8" y="22" width="163.2" height="28" rx="14" fill="#C084FC" fill-opacity="0.13" stroke="#C084FC" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1007.8" cy="36" r="4" fill="#C084FC"/>
+    <text x="1018.8" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#C084FC">@EnableOxmqOutbox</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">Opt-In Outbox SPI &amp; Zero-Dual-Write Pattern</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Write business state + outbox record in one DB transaction; plug in your JDBC/JPA repository for production durability</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="248" height="248" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="248" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. App Service</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">@Transactional boundary</text>
+  </g>
+  <g>
+    <rect x="60" y="198" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="206" width="3" height="52" rx="1.5" fill="#38BDF8"/>
+    <text x="74" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Save Business Entity</text>
+    <text x="74" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">orderRepository.save(order)</text>
+    <text x="74" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Runs inside caller DB tx</text>
+  </g>
+  <g>
+    <rect x="60" y="278" width="216" height="76" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="286" width="3" height="60" rx="1.5" fill="#34D399"/>
+    <text x="74" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Record Outbox Intent</text>
+    <text x="74" y="318" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">outboxService.enqueue(...)</text>
+    <text x="74" y="334" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">or enqueueGroup(...)</text>
+    <text x="74" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">✓ Single atomic SQL COMMIT</text>
+  </g>
+  <g>
+    <rect x="334" y="128" width="256" height="248" rx="12" fill="#111A2E" stroke="#C084FC" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="334" y="128" width="256" height="4" rx="2" fill="#C084FC" fill-opacity="0.85"/>
+    <text x="354" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#C084FC">2. Repository SPI</text>
+    <text x="354" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Pluggable persistence</text>
+  </g>
+  <g>
+    <rect x="350" y="198" width="224" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="350" y="206" width="3" height="56" rx="1.5" fill="#FBBF24"/>
+    <text x="364" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Built-in (Dev / Test Only)</text>
+    <text x="364" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">InMemoryOxmqOutboxRepository</text>
+    <text x="364" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Thread-safe computeIfPresent</text>
+    <text x="364" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Not durable across JVM restarts</text>
+  </g>
+  <g>
+    <rect x="350" y="282" width="224" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="350" y="290" width="3" height="56" rx="1.5" fill="#C084FC"/>
+    <text x="364" y="304.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Production (Your Bean)</text>
+    <text x="364" y="322" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Implement OxmqOutboxRepository</text>
+    <text x="364" y="338" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Postgres/MySQL oxmq_outbox table</text>
+    <text x="364" y="354" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">(Optional SKIP LOCKED query)</text>
+  </g>
+  <g>
+    <rect x="632" y="128" width="248" height="248" rx="12" fill="#111A2E" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="632" y="128" width="248" height="4" rx="2" fill="#60A5FA" fill-opacity="0.85"/>
+    <text x="652" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#60A5FA">3. Outbox Publisher</text>
+    <text x="652" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Opt-in background poller</text>
+  </g>
+  <g>
+    <rect x="648" y="198" width="216" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="648" y="206" width="3" height="56" rx="1.5" fill="#60A5FA"/>
+    <text x="662" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">OxmqOutboxPublisher</text>
+    <text x="662" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Active only w/ @EnableOxmqOutbox</text>
+    <text x="662" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Configurable oxmq.outbox.*</text>
+    <text x="662" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">interval, batchSize, maxRetries</text>
+  </g>
+  <g>
+    <rect x="648" y="282" width="216" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="648" y="290" width="3" height="56" rx="1.5" fill="#34D399"/>
+    <text x="662" y="304.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Idempotent Dispatch</text>
+    <text x="662" y="322" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Default dedup key:</text>
+    <text x="662" y="338" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">&quot;outbox:&quot; + record.getId()</text>
+    <text x="662" y="354" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">✓ markPublished() after enqueue</text>
+  </g>
+  <g>
+    <rect x="922" y="128" width="234" height="248" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="922" y="128" width="234" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="942" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">4. Redis &amp; Workers</text>
+    <text x="942" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">BullMQ v6.7.16 queue</text>
+  </g>
+  <g>
+    <rect x="938" y="198" width="202" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="938" y="206" width="3" height="56" rx="1.5" fill="#F87171"/>
+    <text x="952" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Atomic Enqueue</text>
+    <text x="952" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">OxmqQueue.add / addGroup</text>
+    <text x="952" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Survives transient Redis outages</text>
+  </g>
+  <g>
+    <rect x="938" y="282" width="202" height="72" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="938" y="290" width="3" height="56" rx="1.5" fill="#34D399"/>
+    <text x="952" y="304.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Worker Execution</text>
+    <text x="952" y="322" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Standard OxmqWorker or</text>
+    <text x="952" y="338" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">@OxmqListener processes job</text>
+    <text x="952" y="354" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">at-least-once safely</text>
+  </g>
+  <line x1="294" y1="252" x2="332" y2="252" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <line x1="592" y1="252" x2="630" y2="252" stroke="#C084FC" stroke-width="1.8" marker-end="url(#arrPurple)"/>
+  <line x1="882" y1="252" x2="920" y2="252" stroke="#60A5FA" stroke-width="1.8" marker-end="url(#arrBlue)"/>
+  <g>
+    <rect x="44" y="398" width="1112" height="46" rx="10" fill="#C084FC" fill-opacity="0.08" stroke="#C084FC" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="426" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#C084FC">Opt-In by Default: </tspan>Removed from AutoConfiguration.imports in v1.11.0 — zero silent background pollers unless @EnableOxmqOutbox is declared
+    </text>
+    <text x="1136" y="426" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">OxmqOutboxRepository SPI</text>
+  </g>
+</svg>

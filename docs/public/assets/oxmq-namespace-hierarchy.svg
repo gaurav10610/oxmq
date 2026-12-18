@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="7-Tier Namespace Precedence and Redis Cluster Hash-Tagging">
+  <title>7-Tier Namespace Precedence and Redis Cluster Hash-Tagging</title>
+  <desc>Exact prefix resolution order and CRC16 hash-tag routing for single-queue and multi-queue DAG cluster safety.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="480" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="480" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="480" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="480" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="478.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#60A5FA">MULTI-TENANCY &amp; ISOLATION</text>
+    <line x1="261.0" y1="38" x2="293.0" y2="38" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="1016" y="22" width="140" height="28" rx="14" fill="#60A5FA" fill-opacity="0.13" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1031" cy="36" r="4" fill="#60A5FA"/>
+    <text x="1042" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#60A5FA">CLUSTER SAFE</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">7-Tier Namespace Precedence &amp; Cluster Hash-Tags</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Define once at service level, inherit everywhere — zero key collisions on shared Redis clusters</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="600" height="260" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="600" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">Strict 7-Tier Prefix Resolution Ladder</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Highest priority wins; falls back automatically</text>
+  </g>
+  <g>
+    <rect x="64" y="192" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="192" width="4" height="24" rx="2" fill="#38BDF8"/>
+    <text x="78" y="208" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#1 Explicit Annotation / Builder</text>
+    <text x="612" y="208" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#38BDF8" text-anchor="end">@OxmqListener(prefix = &quot;shipping&quot;)</text>
+  </g>
+  <g>
+    <rect x="64" y="219" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="219" width="4" height="24" rx="2" fill="#60A5FA"/>
+    <text x="78" y="235" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#2 Spring Boot Property</text>
+    <text x="612" y="235" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#60A5FA" text-anchor="end">oxmq.prefix=payments</text>
+  </g>
+  <g>
+    <rect x="64" y="246" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="246" width="4" height="24" rx="2" fill="#34D399"/>
+    <text x="78" y="262" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#3 Spring Application Name</text>
+    <text x="612" y="262" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#34D399" text-anchor="end">spring.application.name=checkout-service</text>
+  </g>
+  <g>
+    <rect x="64" y="273" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="273" width="4" height="24" rx="2" fill="#C084FC"/>
+    <text x="78" y="289" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#4 Client Instance Scope</text>
+    <text x="612" y="289" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#C084FC" text-anchor="end">OxmqClient.builder().prefix(&quot;auth&quot;)</text>
+  </g>
+  <g>
+    <rect x="64" y="300" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="300" width="4" height="24" rx="2" fill="#FBBF24"/>
+    <text x="78" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#5 Environment Variable</text>
+    <text x="612" y="316" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#FBBF24" text-anchor="end">OXMQ_PREFIX=tenant-eu-west</text>
+  </g>
+  <g>
+    <rect x="64" y="327" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="327" width="4" height="24" rx="2" fill="#F87171"/>
+    <text x="78" y="343" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#6 JVM System Property</text>
+    <text x="612" y="343" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#F87171" text-anchor="end">-Doxmq.prefix=staging-alpha</text>
+  </g>
+  <g>
+    <rect x="64" y="354" width="560" height="24" rx="5" fill="#162238" stroke="#25344E" stroke-width="0.8"/>
+    <rect x="64" y="354" width="4" height="24" rx="2" fill="#94A3B8"/>
+    <text x="78" y="370" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F1F5F9">#7 BullMQ Default Fallback</text>
+    <text x="612" y="370" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#94A3B8" text-anchor="end">&quot;bull&quot; (100% BullMQ default compat)</text>
+  </g>
+  <g>
+    <rect x="684" y="128" width="472" height="260" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="684" y="128" width="472" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="704" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">Redis Cluster CRC16 Hash-Tag Pinning</text>
+    <text x="704" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Prevents CROSSSLOT errors in multi-key Lua</text>
+  </g>
+  <g>
+    <rect x="704" y="198" width="432" height="86" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="704" y="206" width="3" height="70" rx="1.5" fill="#FBBF24"/>
+    <text x="718" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Single-Queue Hash-Tag (oxmq.cluster-hash-tags=true)</text>
+    <text x="718" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">{&lt;prefix&gt;:&lt;queue&gt;}:wait</text>
+    <text x="718" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">{&lt;prefix&gt;:&lt;queue&gt;}:active  •  :meta  •  :events</text>
+    <text x="718" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">All Lua keys hash to the exact same CRC16 slot</text>
+  </g>
+  <g>
+    <rect x="704" y="298" width="432" height="74" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="704" y="306" width="3" height="58" rx="1.5" fill="#C084FC"/>
+    <text x="718" y="320.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Multi-Queue DAG Tag (FlowProducer.forCluster)</text>
+    <text x="718" y="338" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">{&lt;clusterTag&gt;}:&lt;prefix&gt;:&lt;parentQueue&gt;:...</text>
+    <text x="718" y="354" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">{&lt;clusterTag&gt;}:&lt;prefix&gt;:&lt;childQueue&gt;:...</text>
+  </g>
+  <line x1="646" y1="258" x2="682" y2="258" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <g>
+    <rect x="44" y="410" width="1112" height="46" rx="10" fill="#60A5FA" fill-opacity="0.08" stroke="#60A5FA" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="438" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#60A5FA">Resolved In Code: </tspan>Spring: OxmqProperties.resolvePrefix(env) • Core: QueueKeys.resolvePrefix(prefix) (env checked before sysprop)
+    </text>
+    <text x="1136" y="438" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">QueueKeys.forClusterFlow()</text>
+  </g>
+</svg>

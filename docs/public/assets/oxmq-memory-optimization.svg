@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Two-Tier Memory Optimization">
+  <title>Two-Tier Memory Optimization</title>
+  <desc>JVM hot-path allocations and Redis storage bounds with measured ~2.8k-3.2k jobs/s throughput and ~909 B/DAG node.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="460" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#34D399">RESOURCE EFFICIENCY</text>
+    <line x1="211.79999999999998" y1="38" x2="243.79999999999998" y2="38" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="977.6" y="22" width="178.4" height="28" rx="14" fill="#34D399" fill-opacity="0.13" stroke="#34D399" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="992.6" cy="36" r="4" fill="#34D399"/>
+    <text x="1003.6" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#34D399">MEASURED BENCHMARKS</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">Two-Tier Memory &amp; GC Optimization</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Low JVM allocation pressure on hot paths paired with bounded Redis retention, stream trimming, and backpressure</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="536" height="238" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="536" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">Tier 1: JVM Worker &amp; Connection Hot Path</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Low GC pressure • non-pinning concurrency</text>
+  </g>
+  <g>
+    <rect x="64" y="198" width="496" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="64" y="206" width="3" height="32" rx="1.5" fill="#38BDF8"/>
+    <text x="78" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Virtual Threads &amp; ReentrantLock (No Pinning)</text>
+    <text x="78" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">~1 KB heap/task on Java 21; platform pool fallback on Java 17</text>
+  </g>
+  <g>
+    <rect x="64" y="256" width="496" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="64" y="264" width="3" height="32" rx="1.5" fill="#60A5FA"/>
+    <text x="78" y="278.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Canonical Key Interning &amp; Lazy DAG Loading</text>
+    <text x="78" y="296" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Maps ats/atm/pro/pb/rjk/deid; lazy :processed load</text>
+  </g>
+  <g>
+    <rect x="64" y="314" width="496" height="40" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="64" y="322" width="3" height="24" rx="1.5" fill="#64748B"/>
+    <text x="78" y="338.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">8 KB error cap • maxBatchBytes budget • multiplexed Lettuce</text>
+  </g>
+  <g>
+    <rect x="620" y="128" width="536" height="238" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="620" y="128" width="536" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="640" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">Tier 2: Redis Bounded Storage &amp; Backpressure</text>
+    <text x="640" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Zero unbounded key/stream growth</text>
+  </g>
+  <g>
+    <rect x="640" y="198" width="496" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="640" y="206" width="3" height="32" rx="1.5" fill="#34D399"/>
+    <text x="654" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Service-Wide Retention (KeepJobs)</text>
+    <text x="654" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">remove-on-complete-count / -age-seconds (count=-1 age-only)</text>
+  </g>
+  <g>
+    <rect x="640" y="256" width="496" height="48" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="640" y="264" width="3" height="32" rx="1.5" fill="#FBBF24"/>
+    <text x="654" y="278.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Approximate Stream Trimming (O(1))</text>
+    <text x="654" y="296" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">XADD ... MAXLEN ~ maxLenEvents bounds bull:&lt;q&gt;:events</text>
+  </g>
+  <g>
+    <rect x="640" y="314" width="496" height="40" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="640" y="322" width="3" height="24" rx="1.5" fill="#64748B"/>
+    <text x="654" y="338.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Backpressure: JobInterceptor + moveToDelayed(skipAttempt)</text>
+  </g>
+  <line x1="582" y1="250" x2="618" y2="250" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrEmerald)"/>
+  <g>
+    <rect x="44" y="388" width="1112" height="46" rx="10" fill="#34D399" fill-opacity="0.08" stroke="#34D399" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="416" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#34D399">Measured (Apple Silicon + Redis 7): </tspan>~2.8k–2.96k jobs/s peak • ~672 B/flat job • ~909 B/DAG node at 10,001 nodes • 35 flat OS threads @ 800 VTs
+    </text>
+    <text x="1136" y="416" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">oxmq-benchmarks/target/benchmarks.jar</text>
+  </g>
+</svg>

@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="OxMQ Architecture">
+  <title>OxMQ Architecture</title>
+  <desc>End-to-end architecture showing Java/Spring/Node.js producers, Redis with 64 unmodified BullMQ v6.7.16 Lua scripts and 12 Apache 2.0 extension scripts, Loom workers, and observability.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="560" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="560" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="560" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="560" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="558.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#38BDF8">ARCHITECTURE</text>
+    <line x1="154.39999999999998" y1="38" x2="186.39999999999998" y2="38" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="962.4" y="22" width="193.6" height="28" rx="14" fill="#38BDF8" fill-opacity="0.13" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="977.4" cy="36" r="4" fill="#38BDF8"/>
+    <text x="988.4" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#38BDF8">BULLMQ v6.7.16 PARITY</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">OxMQ Distributed Job &amp; Workflow Engine</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">64 unmodified BullMQ v6.7.16 Lua scripts (+ 72 includes) alongside 12 Apache 2.0 multi-tenant &amp; batch extensions</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="300" height="338" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="300" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. Producers &amp; Clients</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Polyglot wire-compatible enqueue</text>
+  </g>
+  <g>
+    <rect x="62" y="198" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="206" width="3" height="48" rx="1.5" fill="#38BDF8"/>
+    <text x="76" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">OxmqQueue&lt;T&gt; &amp; OxmqTemplate</text>
+    <text x="76" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">add(), addAsync(), addBulk()</text>
+    <text x="76" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Spring Boot 3 auto-configuration</text>
+  </g>
+  <g>
+    <rect x="62" y="276" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="284" width="3" height="48" rx="1.5" fill="#C084FC"/>
+    <text x="76" y="298.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">FlowProducer (DAG Trees)</text>
+    <text x="76" y="316" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">add(root) with deferParentRelease</text>
+    <text x="76" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Cluster-safe {tag} hash routing</text>
+  </g>
+  <g>
+    <rect x="62" y="354" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="362" width="3" height="48" rx="1.5" fill="#60A5FA"/>
+    <text x="76" y="376.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Node.js BullMQ Producers</text>
+    <text x="76" y="394" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Shared bull:&lt;queue&gt;:* Redis schema</text>
+    <text x="76" y="410" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Zero-downtime polyglot migration</text>
+  </g>
+  <g>
+    <rect x="62" y="428" width="264" height="28" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="62" y="436" width="3" height="12" rx="1.5" fill="#64748B"/>
+    <text x="76" y="446.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">W3C TraceContext in opts / telemetry</text>
+  </g>
+  <g>
+    <rect x="400" y="128" width="400" height="338" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="400" y="128" width="400" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="420" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Redis 6.2+ / 7.x Atomic Core</text>
+    <text x="420" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Single-roundtrip Lua execution (EVALSHA)</text>
+  </g>
+  <g>
+    <rect x="418" y="198" width="364" height="84" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="206" width="3" height="68" rx="1.5" fill="#34D399"/>
+    <text x="432" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#34D399">64 Unmodified BullMQ v6.7.16 Scripts</text>
+    <rect x="694.0" y="207" width="78.0" height="18" rx="9" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="733.0" y="219.5" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" fill="#38BDF8" text-anchor="middle">UNMODIFIED</text>
+    <text x="432" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">MIT License • +72 includes/*.lua (SHA-256 verified)</text>
+    <text x="432" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveToActive-11  moveToFinished-14  moveToDelayed-11</text>
+    <text x="432" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">releaseParentIfNoPendingDependencies-2</text>
+  </g>
+  <g>
+    <rect x="418" y="294" width="364" height="84" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="302" width="3" height="68" rx="1.5" fill="#38BDF8"/>
+    <text x="432" y="316.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#38BDF8">12 OxMQ Extension Scripts (lua/extensions/)</text>
+    <rect x="694.0" y="303" width="78.0" height="18" rx="9" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="733.0" y="315.5" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" fill="#38BDF8" text-anchor="middle">APACHE 2.0</text>
+    <text x="432" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Apache 2.0 • strictly isolated from upstream BullMQ</text>
+    <text x="432" y="350" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">addGroupJob-9  moveToActiveGroup-8  setGroupRateLimit-4</text>
+    <text x="432" y="366" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveToActiveBatch-8  moveToActiveBatchGroup-8</text>
+  </g>
+  <g>
+    <rect x="418" y="390" width="364" height="62" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="418" y="398" width="3" height="46" rx="1.5" fill="#FBBF24"/>
+    <text x="432" y="412.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Canonical Keyspace</text>
+    <text x="432" y="430" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">wait • active • delayed • prioritized • completed • failed</text>
+    <text x="432" y="446" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">groups:{waiting,delayed,maxed,limited,paused} • events</text>
+  </g>
+  <g>
+    <rect x="856" y="128" width="300" height="338" rx="12" fill="#111A2E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="856" y="128" width="300" height="4" rx="2" fill="#34D399" fill-opacity="0.85"/>
+    <text x="876" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#34D399">3. Workers &amp; Observability</text>
+    <text x="876" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Java 21 Loom / Java 17 platform pool</text>
+  </g>
+  <g>
+    <rect x="874" y="198" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="206" width="3" height="48" rx="1.5" fill="#34D399"/>
+    <text x="888" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">OxmqWorker &amp; @OxmqListener</text>
+    <text x="888" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Virtual Threads (~1 KB heap/task)</text>
+    <text x="888" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Watchdog timeouts &amp; cancellation</text>
+  </g>
+  <g>
+    <rect x="874" y="276" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="284" width="3" height="48" rx="1.5" fill="#60A5FA"/>
+    <text x="888" y="298.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">OxmqBatchWorker &amp; Reactive</text>
+    <text x="888" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Strict groupAffinity + partial fail</text>
+    <text x="888" y="332" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">Flux / Mono / Flow.Publisher</text>
+  </g>
+  <g>
+    <rect x="874" y="354" width="264" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="362" width="3" height="48" rx="1.5" fill="#FBBF24"/>
+    <text x="888" y="376.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Plugins &amp; Lock Recovery</text>
+    <text x="888" y="394" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">AIMD, 429 Sentinel, Quota, Checkpoints</text>
+    <text x="888" y="410" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">LockExtender + StalledJobSentinel</text>
+  </g>
+  <g>
+    <rect x="874" y="428" width="264" height="28" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="874" y="436" width="3" height="12" rx="1.5" fill="#64748B"/>
+    <text x="888" y="446.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Bull-Board UI • Prometheus • Grafana</text>
+  </g>
+  <line x1="346" y1="250" x2="398" y2="250" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <text x="372.0" y="242" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#38BDF8" text-anchor="middle">add</text>
+  <line x1="346" y1="330" x2="398" y2="330" stroke="#C084FC" stroke-width="1.8" marker-end="url(#arrPurple)"/>
+  <text x="372.0" y="322" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#C084FC" text-anchor="middle">DAG</text>
+  <line x1="802" y1="250" x2="854" y2="250" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrEmerald)"/>
+  <text x="828.0" y="242" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#34D399" text-anchor="middle">pop</text>
+  <line x1="802" y1="330" x2="854" y2="330" stroke="#FBBF24" stroke-width="1.8" marker-end="url(#arrAmber)"/>
+  <text x="828.0" y="322" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" fill="#FBBF24" text-anchor="middle">ack</text>
+  <g>
+    <rect x="44" y="488" width="1112" height="46" rx="10" fill="#38BDF8" fill-opacity="0.08" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="516" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#38BDF8">Integrity Guarantee: </tspan>Upstream BullMQ Lua checksums verified automatically in CI and LuaScriptManagerTest
+    </text>
+    <text x="1136" y="516" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">./scripts/sync-bullmq-lua.sh --verify</text>
+  </g>
+</svg>

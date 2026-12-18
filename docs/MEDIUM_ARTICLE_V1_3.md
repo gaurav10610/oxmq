@@ -1,10 +1,10 @@
+> **Historical Release Post (`v1.3.0`)**: This article documents OxMQ's `v1.3.0` milestone. For the latest release (`v1.11.0`, BullMQ v6.7.16 unmodified Lua parity, current installation coordinates, and APIs), see the [Quickstart](/guide/quickstart) and [Spring Boot Starter](/guide/spring-boot) guides.
+
+---
+
 # Beyond Basic Queues: How OxMQ Brought Multi-Tenant Context Isolation, Request-Reply, and Full BullMQ Parity to Java & Redis
 
 ### *From Virtual Threads to Enterprise Microservices: What’s New in OxMQ 1.3*
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gaurav10610/oxmq/main/docs/assets/oxmq-banner.png" alt="OxMQ Banner" width="100%">
-</p>
 
 A few weeks ago, we announced the initial launch of **[OxMQ](https://github.com/gaurav10610/oxmq)**—the first distributed task queue engine built specifically for **Java 21 Project Loom Virtual Threads**, paired with the wire-compatible Redis Lua script engine of **BullMQ**.
 
@@ -42,15 +42,14 @@ Set your service's boundary once in configuration:
 oxmq:
   redis:
     uri: redis://shared-redis-cluster:6379
-  namespace: order-service     # 👈 Service-level context isolation boundary
-  worker:
-    concurrency: 50
+  prefix: order-service          # Service-level context isolation boundary
+  default-concurrency: 50
 ```
 
 With this single property:
-- Every queue (`OxmqQueue`, `OxmqTemplate`, `@OxmqListener`) is automatically isolated under `order-service:bull:<queue-name>:*`.
-- Redis Pub/Sub and Stream events are isolated to `order-service:bull:<queue-name>:events`.
-- Workers running in `billing-service` (with `oxmq.namespace: billing-service`) sharing the identical Redis cluster will never touch, see, or dequeue jobs belonging to `order-service`.
+- Every queue (`OxmqQueue`, `OxmqTemplate`, `@OxmqListener`) is automatically isolated under `order-service:<queue-name>:*`.
+- Redis Pub/Sub and Stream events are isolated to `order-service:<queue-name>:events`.
+- Workers running in `billing-service` (with `oxmq.prefix: billing-service`) sharing the identical Redis cluster will never touch, see, or dequeue jobs belonging to `order-service`.
 
 #### Level B: Programmatic Thread-Local & Dynamic Scoping
 For SaaS platforms where tenants share workers or jobs originate from dynamic customer contexts, OxMQ provides `OxmqContextHolder`:
@@ -58,7 +57,7 @@ For SaaS platforms where tenants share workers or jobs originate from dynamic cu
 ```java
 // Run a block of execution strictly scoped to tenant-101
 OxmqContextHolder.runWithNamespace("tenant-101", () -> {
-    // Automatically enqueued under tenant-101:bull:invoices:*
+    // Automatically enqueued under tenant-101:invoices:*
     oxmqTemplate.add("invoices", new InvoicePayload(orderId));
 });
 ```
@@ -112,7 +111,8 @@ public CompletableFuture<ResponseEntity<ReportResult>> generateReport(@RequestBo
     Job<ReportRequest> job = reportQueue.add("pdf-render", request);
 
     // Reactively await completion via Redis stream events without blocking carrier threads
-    return job.waitUntilFinishedAsync(queueEvents, Duration.ofSeconds(30))
+    return job.waitUntilFinishedAsync(queueEvents)
+        .orTimeout(30, TimeUnit.SECONDS)
         .thenApply(result -> ResponseEntity.ok((ReportResult) result))
         .exceptionally(ex -> ResponseEntity.status(504).build());
 }
@@ -265,9 +265,9 @@ flowProducer.addBulk(bulkWorkflows);
 
 ---
 
-## 🚀 Getting Started with OxMQ 1.3
+## 🚀 Getting Started with OxMQ
 
-Adding OxMQ 1.3 to your Maven or Gradle project takes less than 60 seconds with **JitPack** (zero authentication needed) or **GitHub Packages**:
+> **Note:** As of `v1.11.0`, OxMQ is distributed via [GitHub Packages](https://github.com/gaurav10610/oxmq/packages) (`https://maven.pkg.github.com/gaurav10610/oxmq`) and [GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0) rather than JitPack. See the [Quickstart](/guide/quickstart) for up-to-date `1.11.0` coordinates.
 
 ### Maven (`pom.xml`)
 ```xml

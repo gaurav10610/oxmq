@@ -23,6 +23,10 @@ With OxMQ Virtual Queue Groups (Fair Round-Robin Circular Rotation):
 
 OxMQ Virtual Queue Groups solve this natively by maintaining sub-queues grouped by a virtual identifier (e.g., `tenantId`, `userId`, `orgId`) with $O(1)$ fair circular scheduling across groups.
 
+<div style="margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+  <img src="/assets/oxmq-virtual-groups.svg" alt="OxMQ Virtual Queue Groups Fair Round-Robin Scheduling" style="width: 100%; display: block;" />
+</div>
+
 ---
 
 ## 2. Redis Data Architecture & Upstream Isolation
@@ -30,14 +34,17 @@ OxMQ Virtual Queue Groups solve this natively by maintaining sub-queues grouped 
 OxMQ implements virtual groups using Redis primitive structures with strict isolation from standard BullMQ keys. To guarantee **100% clean, conflict-free periodic synchronization with upstream BullMQ**, all group Lua scripts are maintained in `lua/extensions/`:
 
 ```
-bull:<queue>:groups:waiting       -> LIST of group IDs waiting for processing (Circular RPOPLPUSH)
-bull:<queue>:groups:active:count  -> HASH { groupId: activeJobCount }
-bull:<queue>:groups:concurrency   -> HASH { groupId: dynamicConcurrencyOverride }
-bull:<queue>:groups:maxed         -> SET of group IDs whose concurrency cap has been reached
-bull:<queue>:groups:limited       -> ZSET of throttled group IDs (score = expiration epoch ms)
-bull:<queue>:groups:paused        -> SET of administratively paused group IDs
-bull:<queue>:groups:<groupId>     -> LIST of pending FIFO jobs for that virtual group
+bull:<queue>:groups:waiting              -> LIST of group IDs waiting for processing (Circular RPOPLPUSH)
+bull:<queue>:groups:delayed              -> ZSET of delayed group jobs (score = due epoch ms)
+bull:<queue>:groups:active:count         -> HASH { groupId: activeJobCount }
+bull:<queue>:groups:concurrency          -> HASH { groupId: dynamicConcurrencyOverride }
+bull:<queue>:groups:maxed                -> SET of group IDs whose concurrency cap has been reached
+bull:<queue>:groups:limited              -> ZSET of throttled group IDs (score = expiration epoch ms)
+bull:<queue>:groups:paused               -> SET of administratively paused group IDs
+bull:<queue>:groups:<groupId>            -> LIST of pending FIFO jobs for that virtual group
 bull:<queue>:groups:<groupId>:prioritized -> ZSET of prioritized jobs for that group
+bull:<queue>:groups:<groupId>:limit      -> STRING quota config ("<maxJobs>:<durationMs>")
+bull:<queue>:groups:<groupId>:limit:count -> STRING active fixed-window counter (PEXPIRE TTL)
 ```
 
 ### $O(1)$ Fair Round-Robin Circular Scheduling
@@ -47,7 +54,7 @@ When an OxMQ worker dequeues from a queue with virtual groups:
 3. It pops the next job from that group's sub-queue (`ZPOPMIN` prioritized or `RPOP` FIFO).
 4. Group active count is incremented in `groups:active:count`.
 5. If the group has reached its `groupConcurrency` cap, it is moved from `groups:waiting` to `groups:maxed`.
-6. When a job finishes or fails, `decrementGroupActive` decrements the counter and immediately restores maxed groups back to `groups:waiting`.
+6. When a job finishes or fails, `decrementGroupActive-5.lua` decrements the counter and clears `groups:maxed` (even while paused; returning the group to `groups:waiting` only when unpaused and backlog remains).
 
 This design achieves guaranteed fair rotation in $O(1)$ time complexity, regardless of whether you have 10 or 100,000 active tenants.
 
@@ -111,8 +118,8 @@ queue.add("report-urgent", "{\"reportId\": 999}",
                         .build())
                 .build());
 
-// Query counts per priority tier for a specific group
-Map<Integer, Long> priorityCounts = queue.getCountsPerPriorityForGroup("tenant-alpha");
+// Query counts per priority tier for a specific group (explicit priority list required)
+Map<Integer, Long> priorityCounts = queue.getCountsPerPriorityForGroup("tenant-alpha", List.of(0, 1, 10));
 System.out.println("Pending priority 1 jobs: " + priorityCounts.get(1));
 System.out.println("Pending priority 10 jobs: " + priorityCounts.get(10));
 ```
@@ -182,7 +189,7 @@ If a tenant exceeds their external API quotas (e.g., received an HTTP 429 Too Ma
 // Option A: Throttles tenant-alpha across all worker nodes for 10 seconds
 queue.setGroupRateLimit("tenant-alpha", Duration.ofSeconds(10));
 
-// Option B: Multi-Parameter Token Bucket Rate Limit (Mirrors BullMQ Pro setGroupRateLimit(groupId, max, duration))
+// Option B: Persistent Fixed-Window Quota (stores "<maxJobs>:<durationMs>" in groups:<gid>:limit)
 // Allow up to 50 jobs per 5 seconds for tenant-alpha
 queue.setGroupRateLimit("tenant-alpha", 50, Duration.ofSeconds(5));
 

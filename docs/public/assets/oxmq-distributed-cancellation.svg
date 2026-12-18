@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Distributed Job Cancellation">
+  <title>Distributed Job Cancellation</title>
+  <desc>Delimiter-safe Redis Pub/Sub control channel for cluster-wide Virtual Thread interruption.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="460" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="460" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#F87171">CONTROL PLANE</text>
+    <line x1="162.6" y1="38" x2="194.6" y2="38" stroke="#F87171" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="1008.0" y="22" width="148.0" height="28" rx="14" fill="#F87171" fill-opacity="0.13" stroke="#F87171" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1023.0" cy="36" r="4" fill="#F87171"/>
+    <text x="1034.0" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#F87171">PUB/SUB CONTROL</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">Cluster-Wide Distributed Job Cancellation</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Instant broadcast interruption across worker pods with delimiter-safe wire framing</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="248" height="238" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="248" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. Cancel Trigger</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">API / Admin / Watchdog</text>
+  </g>
+  <g>
+    <rect x="60" y="198" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="206" width="3" height="52" rx="1.5" fill="#38BDF8"/>
+    <text x="74" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Invoke Cancel</text>
+    <text x="74" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">queue.cancelJob(id, reason)</text>
+    <text x="74" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Removes pending/delayed state</text>
+    <text x="74" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">if not yet active</text>
+  </g>
+  <g>
+    <rect x="60" y="278" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="286" width="3" height="52" rx="1.5" fill="#FBBF24"/>
+    <text x="74" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Delimiter-Safe Frame</text>
+    <text x="74" y="318" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">CANCEL_LEN:&lt;len&gt;:&lt;id&gt;:&lt;rsn&gt;</text>
+    <text x="74" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Safe when jobId or reason</text>
+    <text x="74" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">contains colons &#x27;:&#x27;</text>
+  </g>
+  <g>
+    <rect x="334" y="128" width="244" height="238" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="334" y="128" width="244" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="354" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Redis Pub/Sub</text>
+    <text x="354" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Push fanout (zero polling)</text>
+  </g>
+  <g>
+    <rect x="350" y="198" width="212" height="74" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="350" y="206" width="3" height="58" rx="1.5" fill="#F87171"/>
+    <text x="364" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Control Channel</text>
+    <text x="364" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">PUBLISH &lt;q&gt;:control &lt;msg&gt;</text>
+    <text x="364" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Ref-counted shared subscription</text>
+    <text x="364" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">across sibling workers</text>
+  </g>
+  <g>
+    <rect x="350" y="284" width="212" height="62" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="350" y="292" width="3" height="46" rx="1.5" fill="#64748B"/>
+    <text x="364" y="306.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Legacy Compat</text>
+    <text x="364" y="324" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Also decodes legacy format:</text>
+    <text x="364" y="340" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">CANCEL:&lt;id&gt;:&lt;reason&gt;</text>
+  </g>
+  <g>
+    <rect x="620" y="128" width="236" height="238" rx="12" fill="#111A2E" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="620" y="128" width="236" height="4" rx="2" fill="#60A5FA" fill-opacity="0.85"/>
+    <text x="640" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#60A5FA">3a. Idle Worker Pods</text>
+    <text x="640" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">O(1) local check</text>
+  </g>
+  <g>
+    <rect x="636" y="198" width="204" height="148" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="636" y="206" width="3" height="132" rx="1.5" fill="#64748B"/>
+    <text x="650" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Ignore Non-Local Job</text>
+    <text x="650" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">activeExecutions.get(id)</text>
+    <text x="650" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Returns null on Pods B, C</text>
+    <text x="650" y="270" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Zero Redis calls</text>
+    <text x="650" y="286" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Zero CPU interruption</text>
+  </g>
+  <g>
+    <rect x="898" y="128" width="258" height="238" rx="12" fill="#111A2E" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="898" y="128" width="258" height="4" rx="2" fill="#FBBF24" fill-opacity="0.85"/>
+    <text x="918" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#FBBF24">3b. Target Pod</text>
+    <text x="918" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Active execution owner</text>
+  </g>
+  <g>
+    <rect x="914" y="198" width="226" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="914" y="206" width="3" height="52" rx="1.5" fill="#FBBF24"/>
+    <text x="928" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Interrupt Thread</text>
+    <text x="928" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">job.setCancelled(true, rsn)</text>
+    <text x="928" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">cancellationToken.cancel()</text>
+    <text x="928" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">targetThread.interrupt()</text>
+  </g>
+  <g>
+    <rect x="914" y="278" width="226" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="914" y="286" width="3" height="52" rx="1.5" fill="#34D399"/>
+    <text x="928" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Atomic Finalization</text>
+    <text x="928" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Clears interrupted flag first</text>
+    <text x="928" y="334" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">moveToFinished-14.lua -&gt; FAILED</text>
+    <text x="928" y="350" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Skips retry attempts</text>
+  </g>
+  <line x1="294" y1="250" x2="332" y2="250" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <line x1="580" y1="250" x2="618" y2="250" stroke="#F87171" stroke-width="1.8" marker-end="url(#arrRose)"/>
+  <line x1="858" y1="250" x2="896" y2="250" stroke="#FBBF24" stroke-width="1.8" marker-end="url(#arrAmber)"/>
+  <g>
+    <rect x="44" y="388" width="1112" height="46" rx="10" fill="#F87171" fill-opacity="0.08" stroke="#F87171" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="416" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#F87171">Cooperative &amp; Hard Cancel: </tspan>Blocking I/O and Thread.sleep interrupt immediately; CPU loops poll job.isCancelled() or job.getCancellationToken()
+    </text>
+    <text x="1136" y="416" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">OxmqWorker.encodeCancelMessage()</text>
+  </g>
+</svg>

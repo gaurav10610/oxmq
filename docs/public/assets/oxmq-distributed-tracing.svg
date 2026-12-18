@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" width="1200" height="450" role="img" aria-label="OpenTelemetry W3C Distributed Tracing">
+  <title>OpenTelemetry W3C Distributed Tracing</title>
+  <desc>End-to-end W3C traceparent and tracestate propagation stored inside BullMQ opts JSON and telemetry map.</desc>
+  <defs>
+    <radialGradient id="glowCyan" cx="12%" cy="10%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="90%" cy="90%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C084FC"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="450" rx="16" fill="#0B1120"/>
+  <rect width="1200" height="450" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="450" rx="16" fill="url(#glowCyan)"/>
+  <rect width="1200" height="450" rx="16" fill="url(#glowEmerald)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="448.5" rx="15.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="44" y="42" font-size="11" font-weight="800" letter-spacing="1.6" fill="#C084FC">DISTRIBUTED OBSERVABILITY</text>
+    <line x1="261.0" y1="38" x2="293.0" y2="38" stroke="#C084FC" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="992.8" y="22" width="163.2" height="28" rx="14" fill="#C084FC" fill-opacity="0.13" stroke="#C084FC" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="1007.8" cy="36" r="4" fill="#C084FC"/>
+    <text x="1018.8" y="40" font-size="11" font-weight="700" letter-spacing="0.6" fill="#C084FC">W3C TRACE CONTEXT</text>
+    <text x="44" y="76" font-size="27" font-weight="800" fill="#F1F5F9" letter-spacing="-0.4">OpenTelemetry W3C Trace Context Propagation</text>
+    <text x="44" y="99" font-size="14" font-weight="400" fill="#94A3B8">Strict W3C traceparent &amp; tracestate propagation via BullMQ-compatible opts JSON &amp; telemetry metadata</text>
+  </g>
+  <g>
+    <rect x="44" y="128" width="256" height="232" rx="12" fill="#111A2E" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="44" y="128" width="256" height="4" rx="2" fill="#38BDF8" fill-opacity="0.85"/>
+    <text x="64" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#38BDF8">1. HTTP / Producer</text>
+    <text x="64" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Extract &amp; inject context</text>
+  </g>
+  <g>
+    <rect x="60" y="198" width="224" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="206" width="3" height="52" rx="1.5" fill="#38BDF8"/>
+    <text x="74" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Strict W3C Validation</text>
+    <text x="74" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">55 chars • lower hex • ver != ff</text>
+    <text x="74" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Non-zero traceId &amp; spanId</text>
+  </g>
+  <g>
+    <rect x="60" y="278" width="224" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="60" y="286" width="3" height="48" rx="1.5" fill="#60A5FA"/>
+    <text x="74" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Inject into JobOptions</text>
+    <text x="74" y="318" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">ctx.inject(opts) merges existing</text>
+    <text x="74" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">opts.telemetry entries cleanly</text>
+  </g>
+  <g>
+    <rect x="340" y="128" width="276" height="232" rx="12" fill="#111A2E" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="340" y="128" width="276" height="4" rx="2" fill="#F87171" fill-opacity="0.85"/>
+    <text x="360" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F87171">2. Redis Job Hash (opts)</text>
+    <text x="360" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">BullMQ-native carrier</text>
+  </g>
+  <g>
+    <rect x="356" y="198" width="244" height="80" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="356" y="206" width="3" height="64" rx="1.5" fill="#F87171"/>
+    <text x="370" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">HSET bull:&lt;q&gt;:&lt;id&gt; opts</text>
+    <text x="370" y="238" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">{&quot;traceparent&quot;: &quot;00-4bf9...b7-01&quot;,</text>
+    <text x="370" y="254" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8"> &quot;tracestate&quot;: &quot;vendor=1&quot;,</text>
+    <text x="370" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8"> &quot;telemetry&quot;: {&quot;traceparent&quot;:...}}</text>
+  </g>
+  <g>
+    <rect x="356" y="290" width="244" height="52" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="356" y="298" width="3" height="36" rx="1.5" fill="#64748B"/>
+    <text x="370" y="312.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#94A3B8">Bull-Board Visible</text>
+    <text x="370" y="330" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Inspect trace metadata directly in</text>
+    <text x="370" y="346" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">the Bull-Board Options tab</text>
+  </g>
+  <g>
+    <rect x="656" y="128" width="248" height="232" rx="12" fill="#111A2E" stroke="#C084FC" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="656" y="128" width="248" height="4" rx="2" fill="#C084FC" fill-opacity="0.85"/>
+    <text x="676" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#C084FC">3. Worker Interceptor</text>
+    <text x="676" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">TracingJobInterceptor</text>
+  </g>
+  <g>
+    <rect x="672" y="198" width="216" height="68" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="672" y="206" width="3" height="52" rx="1.5" fill="#C084FC"/>
+    <text x="686" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Child Span &amp; MDC</text>
+    <text x="686" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Creates child span per attempt</text>
+    <text x="686" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Sets traceId / spanId in SLF4J MDC</text>
+  </g>
+  <g>
+    <rect x="672" y="278" width="216" height="64" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="672" y="286" width="3" height="48" rx="1.5" fill="#34D399"/>
+    <text x="686" y="300.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Safe MDC Cleanup</text>
+    <text x="686" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Restores previous MDC values on</text>
+    <text x="686" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">exit (never wipes caller context)</text>
+  </g>
+  <g>
+    <rect x="944" y="128" width="212" height="232" rx="12" fill="#111A2E" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="944" y="128" width="212" height="4" rx="2" fill="#34D399" fill-opacity="0.85"/>
+    <text x="964" y="160" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#34D399">4. Downstream Egress</text>
+    <text x="964" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Unified trace graph</text>
+  </g>
+  <g>
+    <rect x="960" y="198" width="180" height="144" rx="8" fill="#162238" stroke="#25344E" stroke-width="1"/>
+    <rect x="960" y="206" width="3" height="128" rx="1.5" fill="#34D399"/>
+    <text x="974" y="220.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F1F5F9">Continuous Spans</text>
+    <text x="974" y="238" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">HTTP / DB / child DAGs</text>
+    <text x="974" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">inherit the same traceId</text>
+    <text x="974" y="270" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" fill="#38BDF8">via job.getTraceContext()</text>
+    <text x="974" y="286" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8"></text>
+    <text x="974" y="302" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">Works w/ Jaeger, Zipkin,</text>
+    <text x="974" y="318" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#94A3B8">OTel Collector, Datadog</text>
+  </g>
+  <line x1="302" y1="244" x2="338" y2="244" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+  <line x1="618" y1="244" x2="654" y2="244" stroke="#F87171" stroke-width="1.8" marker-end="url(#arrRose)"/>
+  <line x1="906" y1="244" x2="942" y2="244" stroke="#C084FC" stroke-width="1.8" marker-end="url(#arrPurple)"/>
+  <g>
+    <rect x="44" y="382" width="1112" height="46" rx="10" fill="#C084FC" fill-opacity="0.08" stroke="#C084FC" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="64" y="410" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#F1F5F9">
+      <tspan font-weight="700" fill="#C084FC">TraceContext API: </tspan>Validates W3C version, length (55), lowercase hex, and sampled flag via ctx.isSampled() (isSampleed() deprecated in v1.11.0)
+    </text>
+    <text x="1136" y="410" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#94A3B8" text-anchor="end">job.getTraceContext()</text>
+  </g>
+</svg>

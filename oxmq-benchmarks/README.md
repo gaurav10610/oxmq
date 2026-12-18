@@ -56,7 +56,10 @@ java -jar oxmq-benchmarks/target/benchmarks.jar -f 1 -wi 3 -i 5
 
 ### Run DAG Scale Profiler
 ```bash
-mvn test -pl oxmq-core -Dtest=FlowProducerScaleTest
+# Uses FLUSHDB — only run against a dedicated local Redis instance
+mvn compile exec:java -pl oxmq-benchmarks \
+  -Dexec.mainClass=io.oxmq.benchmarks.DagScaleBenchmarkRunner \
+  -Doxmq.benchmark.allowFlushDb=true
 ```
 
 For complete benchmarking architecture and methodology, see [`docs/operations/benchmarks.md`](../docs/operations/benchmarks.md).
