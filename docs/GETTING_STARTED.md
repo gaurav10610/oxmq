@@ -7,9 +7,38 @@ Welcome to **OxMQ**! OxMQ brings the battle-tested power of **BullMQ** to the Ja
 
 ## 📦 1. Installation
 
-OxMQ `v1.11.0` is published via **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and pre-built JARs on **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)** (Maven Central publication is not yet active).
+OxMQ `v1.11.0` is live on **[Maven Central](https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-core)** (no custom repository or authentication required), and also mirrored on **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)**.
 
-### Option 1: GitHub Packages Registry
+### Option 1: Maven Central (Recommended — Zero Configuration)
+
+#### Maven (`pom.xml`)
+```xml
+<dependencies>
+    <!-- Core Pure Java Engine (Virtual Threads + Redis transport) -->
+    <dependency>
+        <groupId>io.github.gaurav10610</groupId>
+        <artifactId>oxmq-core</artifactId>
+        <version>1.11.0</version>
+    </dependency>
+
+    <!-- Optional: Spring Boot 3 Starter (@OxmqListener, Actuator) -->
+    <dependency>
+        <groupId>io.github.gaurav10610</groupId>
+        <artifactId>oxmq-spring-boot-starter</artifactId>
+        <version>1.11.0</version>
+    </dependency>
+</dependencies>
+```
+
+#### Gradle (`build.gradle.kts`)
+```kotlin
+dependencies {
+    implementation("io.github.gaurav10610:oxmq-core:1.11.0")
+    // implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0")
+}
+```
+
+### Option 2: GitHub Packages Registry
 
 #### Maven (`pom.xml`)
 ```xml
@@ -69,12 +98,12 @@ dependencies {
 }
 ```
 
-### Option 2: Pre-built Release JARs
+### Option 3: Pre-built Release JARs
 Direct download links from [GitHub Releases v1.11.0](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0):
 - [`oxmq-core-1.11.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.11.0/oxmq-core-1.11.0.jar)
 - [`oxmq-spring-boot-starter-1.11.0.jar`](https://github.com/gaurav10610/oxmq/releases/download/v1.11.0/oxmq-spring-boot-starter-1.11.0.jar)
 
-### Option 3: Build & Install Locally
+### Option 4: Build & Install Locally
 ```bash
 git clone https://github.com/gaurav10610/oxmq.git
 cd oxmq

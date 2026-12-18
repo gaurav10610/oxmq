@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-core"><img src="https://img.shields.io/maven-central/v/io.github.gaurav10610/oxmq-core?label=Maven%20Central&color=blue" alt="Maven Central"></a>
   <a href="https://gaurav10610.github.io/oxmq/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-blue.svg" alt="Documentation"></a>
   <a href="https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0"><img src="https://img.shields.io/badge/Release-v1.11.0-blue.svg" alt="Release v1.11.0"></a>
   <a href="https://github.com/gaurav10610/oxmq/packages"><img src="https://img.shields.io/badge/GitHub%20Packages-v1.11.0-181717.svg" alt="GitHub Packages v1.11.0"></a>
@@ -61,13 +62,7 @@ OxMQ executes **64 unmodified upstream BullMQ v6.7.16 command Lua scripts** (plu
 
 ### 1. Add Dependency
 
-Download release JARs directly from [GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0), install from GitHub Packages (`https://maven.pkg.github.com/gaurav10610/oxmq`), or build locally:
-
-```bash
-git clone https://github.com/gaurav10610/oxmq.git
-cd oxmq
-mvn install -DskipTests
-```
+Published on **[Maven Central](https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-core)** — no custom repository or token required:
 
 ```xml
 <dependency>
@@ -77,9 +72,7 @@ mvn install -DskipTests
 </dependency>
 ```
 
-*(For Spring Boot 3, use `oxmq-spring-boot-starter`.)*
-
-> **Note:** Maven Central publication is planned once Sonatype Central signing secrets are configured. Today, artifacts are distributed via GitHub Releases and GitHub Packages.
+*(For Spring Boot 3, use `oxmq-spring-boot-starter`. Gradle: `implementation("io.github.gaurav10610:oxmq-core:1.11.0")`. Also mirrored on [GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0) and [GitHub Packages](https://github.com/gaurav10610/oxmq/packages).)*
 
 ### 2. Start Redis & Optional Observability Stack
 
