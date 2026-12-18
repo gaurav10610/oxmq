@@ -2,6 +2,11 @@ name: Build & Publish OxMQ
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_central:
+        description: 'Also publish parent, core, and starter to Maven Central'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -94,3 +99,30 @@ jobs:
               gh release upload "$TAG" release-artifacts/*.jar --clobber
             fi
           fi
+
+  publish-maven-central:
+    name: Publish to Maven Central
+    needs: verify-lua-and-test
+    if: ${{ inputs.publish_central != false }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21 with Maven Central & GPG
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+          cache: 'maven'
+
+      - name: Sign & Publish Parent, Core & Starter to Maven Central
+        run: mvn -Pcentral-release deploy -pl .,oxmq-core,oxmq-spring-boot-starter -DskipTests -B -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
+        env:
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
