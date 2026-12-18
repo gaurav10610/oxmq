@@ -46,8 +46,10 @@ public class QueueEvents implements Closeable {
     private final JobSerializer serializer;
     private final Map<String, List<BiConsumer<String, Map<String, Object>>>> eventListeners = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, List<CompletableFuture<Object>>> pendingJobFutures = new ConcurrentHashMap<>();
-    private Thread streamThread;
+    private final Object lifecycleLock = new Object();
+    private volatile Thread streamThread;
     private volatile boolean running = false;
+    private volatile String initialStreamId;
 
     public QueueEvents(String prefix, String queueName, RedisConnectionManager connectionManager, JobSerializer serializer) {
         this(prefix, queueName, connectionManager, serializer, false);
@@ -103,41 +105,68 @@ public class QueueEvents implements Closeable {
     /**
      * Starts listening to Redis Streams queue events.
      */
-    public synchronized QueueEvents start() {
-        if (!running) {
-            this.running = true;
-            this.streamThread = new Thread(this::streamPollingLoop, "oxmq-queue-events-" + channelName);
-            this.streamThread.setDaemon(true);
-            this.streamThread.start();
-            log.info("QueueEvents started listening on Redis stream: {}", channelName);
+    public QueueEvents start() {
+        synchronized (lifecycleLock) {
+            if (!running) {
+                // Capture current stream tail before starting polling thread so callers calling
+                // waitUntilFinishedAsync() right after start() never miss fast completion events.
+                if (initialStreamId == null) {
+                    initialStreamId = captureLatestStreamId();
+                }
+                this.running = true;
+                this.streamThread = new Thread(this::streamPollingLoop, "oxmq-queue-events-" + channelName);
+                this.streamThread.setDaemon(true);
+                this.streamThread.start();
+                log.info("QueueEvents started listening on Redis stream: {}", channelName);
+            }
         }
         return this;
     }
 
+    private String captureLatestStreamId() {
+        try {
+            List<StreamMessage<String, String>> latest = connectionManager.getCommandConnection().sync()
+                    .xrevrange(channelName, io.lettuce.core.Range.unbounded(), io.lettuce.core.Limit.from(1));
+            if (latest != null && !latest.isEmpty()) {
+                return latest.get(0).getId();
+            }
+            return "0-0";
+        } catch (Exception e) {
+            log.debug("Failed to capture initial stream id for {}, defaulting to '$': {}", channelName, e.getMessage());
+            return "$";
+        }
+    }
+
     private void streamPollingLoop() {
-        String lastId = "$";
+        String lastId = initialStreamId != null ? initialStreamId : "$";
         StatefulRedisConnection<String, String> conn = null;
         try {
-            conn = connectionManager.createDedicatedConnection();
-            var sync = conn.sync();
             XReadArgs xreadArgs = XReadArgs.Builder.block(Duration.ofSeconds(2)).count(100);
-            StreamOffset<String> streamOffset = StreamOffset.from(channelName, lastId);
             while (running && !Thread.currentThread().isInterrupted()) {
                 try {
-                    List<StreamMessage<String, String>> messages = sync.xread(
+                    if (conn == null || !conn.isOpen()) {
+                        conn = connectionManager.createDedicatedConnection();
+                    }
+                    List<StreamMessage<String, String>> messages = conn.sync().xread(
                             xreadArgs,
-                            streamOffset
+                            StreamOffset.from(channelName, lastId)
                     );
                     if (messages != null && !messages.isEmpty()) {
                         for (StreamMessage<String, String> message : messages) {
                             lastId = message.getId();
                             handleStreamPayload(message.getBody());
                         }
-                        streamOffset = StreamOffset.from(channelName, lastId);
                     }
                 } catch (Exception e) {
-                    if (!running) {
+                    if (!running || Thread.currentThread().isInterrupted()) {
                         break;
+                    }
+                    log.debug("QueueEvents read error on {} (will retry): {}", channelName, e.getMessage());
+                    if (conn != null) {
+                        try {
+                            conn.close();
+                        } catch (Exception ignored) {}
+                        conn = null;
                     }
                     try {
                         Thread.sleep(100);
@@ -255,20 +284,17 @@ public class QueueEvents implements Closeable {
      */
     public CompletableFuture<Object> waitUntilFinishedAsync(String jobId) {
         if (!running) {
+            // Capture tail before starting so any event emitted between isFinished and XREAD is seen
+            initialStreamId = captureLatestStreamId();
             start();
         }
         CompletableFuture<Object> future = new CompletableFuture<>();
         pendingJobFutures.computeIfAbsent(jobId, k -> new CopyOnWriteArrayList<>()).add(future);
 
-        future.whenComplete((res, err) -> {
-            List<CompletableFuture<Object>> list = pendingJobFutures.get(jobId);
-            if (list != null) {
-                list.remove(future);
-                if (list.isEmpty()) {
-                    pendingJobFutures.remove(jobId);
-                }
-            }
-        });
+        future.whenComplete((res, err) -> pendingJobFutures.computeIfPresent(jobId, (k, list) -> {
+            list.remove(future);
+            return list.isEmpty() ? null : list;
+        }));
 
         // Fast-path: Check if the job has already finished in Redis (BullMQ parity)
         try {
@@ -350,18 +376,39 @@ public class QueueEvents implements Closeable {
     }
 
     @Override
-    public synchronized void close() {
-        if (running) {
-            running = false;
-            if (streamThread != null) {
-                streamThread.interrupt();
+    public void close() {
+        Thread threadToJoin;
+        synchronized (lifecycleLock) {
+            if (running) {
+                running = false;
+                threadToJoin = streamThread;
+                streamThread = null;
+                if (threadToJoin != null) {
+                    threadToJoin.interrupt();
+                }
+            } else {
+                threadToJoin = null;
             }
-            if (ownsConnectionManager && connectionManager != null) {
-                connectionManager.close();
-            }
-            eventListeners.clear();
-            log.info("QueueEvents stopped for queue: {}", queueName);
         }
+        if (threadToJoin != null && threadToJoin != Thread.currentThread()) {
+            try {
+                threadToJoin.join(2000);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        // Fail any pending waiters so callers never hang indefinitely after close()
+        pendingJobFutures.forEach((id, futures) -> {
+            for (CompletableFuture<Object> f : futures) {
+                f.cancel(true);
+            }
+        });
+        pendingJobFutures.clear();
+        eventListeners.clear();
+        if (ownsConnectionManager && connectionManager != null) {
+            connectionManager.close();
+        }
+        log.info("QueueEvents stopped for queue: {}", queueName);
     }
 
     public static class Builder {

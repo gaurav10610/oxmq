@@ -37,15 +37,27 @@ public class KeepJobs {
     }
 
     public static KeepJobs age(Duration age) {
-        return new KeepJobs(0, age != null ? age.toSeconds() : 0L);
+        long seconds = 0L;
+        if (age != null && !age.isNegative() && !age.isZero()) {
+            seconds = Math.max(1L, age.toSeconds());
+        }
+        return new KeepJobs(-1, seconds);
     }
 
     public static KeepJobs of(int count, Duration age) {
-        return new KeepJobs(count, age != null ? age.toSeconds() : 0L);
+        long seconds = 0L;
+        if (age != null && !age.isNegative() && !age.isZero()) {
+            seconds = Math.max(1L, age.toSeconds());
+        }
+        return new KeepJobs(count, seconds);
     }
 
     public static KeepJobs of(int count, Duration age, int limit) {
-        return new KeepJobs(count, age != null ? age.toSeconds() : 0L, limit);
+        long seconds = 0L;
+        if (age != null && !age.isNegative() && !age.isZero()) {
+            seconds = Math.max(1L, age.toSeconds());
+        }
+        return new KeepJobs(count, seconds, limit);
     }
 
     public static KeepJobs removeImmediately() {
@@ -68,6 +80,9 @@ public class KeepJobs {
         Map<String, Object> map = new HashMap<>();
         if (count >= 0) {
             map.put("count", count);
+        } else if (ageSeconds > 0) {
+            // BullMQ moveToFinished treats omitted count as keep-all-within-age (never 0, which deletes immediately)
+            map.put("count", -1);
         }
         if (ageSeconds > 0) {
             map.put("age", ageSeconds);

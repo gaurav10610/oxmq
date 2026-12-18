@@ -74,12 +74,19 @@ public interface BackoffStrategy {
 
         @Override
         public long calculateDelayMs(int attemptsMade) {
-            int exponent = Math.max(0, attemptsMade - 1);
-            if (exponent >= 30) {
-                return maxDelayMs;
+            long cap = Math.max(0L, maxDelayMs);
+            if (initialDelayMs <= 0L || cap == 0L) {
+                return 0L;
             }
-            long delay = initialDelayMs * (1L << exponent);
-            return Math.min(delay, maxDelayMs);
+            int exponent = Math.max(0, attemptsMade - 1);
+            if (exponent >= 63) {
+                return cap;
+            }
+            long multiplier = 1L << exponent;
+            if (initialDelayMs > cap / multiplier) {
+                return cap;
+            }
+            return initialDelayMs * multiplier;
         }
     }
 

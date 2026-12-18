@@ -45,18 +45,21 @@ public class CancellationToken {
      *
      * @param reason cancellation reason
      */
-    public synchronized void cancel(String reason) {
-        if (this.cancelled) {
-            return;
-        }
-        this.reason = reason;
-        this.cancelled = true;
-        if (this.callbacks != null) {
-            for (Consumer<String> callback : this.callbacks) {
-                try {
-                    callback.accept(reason);
-                } catch (Exception ignored) {}
+    public void cancel(String reason) {
+        List<Consumer<String>> toNotify;
+        synchronized (this) {
+            if (this.cancelled) {
+                return;
             }
+            this.reason = reason;
+            this.cancelled = true;
+            toNotify = this.callbacks != null ? List.copyOf(this.callbacks) : List.of();
+        }
+        // Invoke callbacks outside monitor lock to prevent deadlocks or Virtual Thread pinning
+        for (Consumer<String> callback : toNotify) {
+            try {
+                callback.accept(reason);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -66,17 +69,26 @@ public class CancellationToken {
      *
      * @param callback consumer receiving the cancellation reason
      */
-    public synchronized void onCancel(Consumer<String> callback) {
+    public void onCancel(Consumer<String> callback) {
         Objects.requireNonNull(callback, "callback must not be null");
-        if (cancelled) {
+        String existingReason;
+        boolean invokeNow = false;
+        synchronized (this) {
+            if (cancelled) {
+                existingReason = this.reason;
+                invokeNow = true;
+            } else {
+                existingReason = null;
+                if (callbacks == null) {
+                    callbacks = new CopyOnWriteArrayList<>();
+                }
+                callbacks.add(callback);
+            }
+        }
+        if (invokeNow) {
             try {
-                callback.accept(reason);
+                callback.accept(existingReason);
             } catch (Exception ignored) {}
-            return;
         }
-        if (callbacks == null) {
-            callbacks = new CopyOnWriteArrayList<>();
-        }
-        callbacks.add(callback);
     }
 }

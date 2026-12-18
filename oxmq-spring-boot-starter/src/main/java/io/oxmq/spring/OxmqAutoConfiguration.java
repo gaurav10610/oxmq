@@ -34,11 +34,12 @@ public class OxmqAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public RedisClient oxmqRedisClient(OxmqProperties properties) {
-        if (properties.isClusterHashTags()) {
-            System.setProperty("oxmq.cluster-hash-tags", "true");
-        }
         String uri = properties.getRedis().getUri();
-        return RedisClient.create(RedisURI.create(uri));
+        RedisURI redisUri = RedisURI.create(uri);
+        if (properties.getRedis().getTimeout() != null && !properties.getRedis().getTimeout().isNegative() && !properties.getRedis().getTimeout().isZero()) {
+            redisUri.setTimeout(properties.getRedis().getTimeout());
+        }
+        return RedisClient.create(redisUri);
     }
 
     @Bean
@@ -118,12 +119,12 @@ public class OxmqAutoConfiguration {
     @Bean
     @ConditionalOnClass(HealthIndicator.class)
     @ConditionalOnMissingBean(name = "oxmqHealthIndicator")
-    public OxmqHealthIndicator oxmqHealthIndicator(RedisClient redisClient,
+    public OxmqHealthIndicator oxmqHealthIndicator(RedisConnectionManager connectionManager,
                                                    OxmqListenerAnnotationBeanPostProcessor postProcessor,
                                                    OxmqProperties properties,
                                                    Environment environment) {
         String effectivePrefix = properties.resolvePrefix(environment);
-        return new OxmqHealthIndicator(redisClient, postProcessor, effectivePrefix);
+        return new OxmqHealthIndicator(connectionManager, postProcessor, effectivePrefix);
     }
 
     @Bean
@@ -133,7 +134,10 @@ public class OxmqAutoConfiguration {
                                               JobSerializer serializer,
                                               OxmqProperties properties,
                                               Environment environment) {
-        String effectivePrefix = properties.resolvePrefix(environment) + ":relay";
+        String basePrefix = properties.resolvePrefix(environment);
+        String effectivePrefix = properties.isClusterHashTags() && !basePrefix.contains("{")
+                ? "{" + basePrefix + ":relay}:relay"
+                : basePrefix + ":relay";
         return io.oxmq.relay.OxmqRelay.builder()
                 .connectionManager(connectionManager)
                 .serializer(serializer)

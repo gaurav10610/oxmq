@@ -22,16 +22,12 @@ server:
 
 oxmq:
   redis:
-    url: redis://localhost:6379
+    uri: ${OXMQ_REDIS_URI:redis://localhost:6379}
+  default-concurrency: 25
+  virtual-threads: false # Java 17 LTS uses tuned platform thread pool
   default-job-options:
     remove-on-complete: true # Automatically removes completed jobs data from Redis queues
     remove-on-fail-count: 100 # Keeps last 100 failed jobs for auditing
-  worker:
-    concurrency: 25
-    lock-duration: 45s
-    stalled-interval: 30s
-    drain-timeout: 30s
-    virtual-threads: false # Java 17 LTS uses tuned platform thread pool
 
 oxdoc:
   client:

@@ -216,11 +216,16 @@ public class OxmqOutboxPublisher implements SmartLifecycle {
             try {
                 options = serializer.deserialize(optsJson, JobOptions.class);
             } catch (Exception e) {
-                log.debug("Failed to deserialize options for outbox record {}: {}", record.getId(), e.getMessage());
+                log.warn("Failed to deserialize options for outbox record {} (falling back to defaults): {}",
+                        record.getId(), e.getMessage());
             }
         }
         if (options == null) {
             options = JobOptions.defaults();
+        }
+        // Use outbox record ID as idempotency key when no explicit jobId was supplied
+        if ((options.getJobId() == null || options.getJobId().isBlank()) && record.getId() != null) {
+            options.setJobId("outbox:" + record.getId());
         }
         if (record.getGroupKey() != null && !record.getGroupKey().isBlank()) {
             options.group(record.getGroupKey());

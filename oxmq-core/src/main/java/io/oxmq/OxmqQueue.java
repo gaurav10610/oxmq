@@ -118,6 +118,15 @@ public class OxmqQueue<T> implements Queue<T> {
 
         @Override
         public void updateProgress(String jobId, int progress, Object payload) {
+            if (payload != null) {
+                try {
+                    String json = payload instanceof String s ? s : serializer.serialize(payload);
+                    bullScripts.updateProgress(connectionManager.getBinaryConnection(), queueKeys, jobId, json);
+                    return;
+                } catch (Exception e) {
+                    log.warn("Failed to serialize progress payload for job {} in queue {}: {}", jobId, name, e.getMessage());
+                }
+            }
             OxmqQueue.this.updateJobProgress(jobId, progress);
         }
 
@@ -150,8 +159,13 @@ public class OxmqQueue<T> implements Queue<T> {
 
         if (this.connectionManager != null) {
             try {
-                long maxEvents = maxLenEvents > 0 ? maxLenEvents : 10000;
-                this.connectionManager.getCommandConnection().sync().hset(queueKeys.toKey("meta"), "opts.maxLenEvents", String.valueOf(maxEvents));
+                if (maxLenEvents > 0) {
+                    this.connectionManager.getCommandConnection().sync()
+                            .hset(queueKeys.toKey("meta"), "opts.maxLenEvents", String.valueOf(maxLenEvents));
+                } else {
+                    this.connectionManager.getCommandConnection().sync()
+                            .hsetnx(queueKeys.toKey("meta"), "opts.maxLenEvents", "10000");
+                }
             } catch (Exception e) {
                 log.debug("Failed to set opts.maxLenEvents on queue meta: {}", e.getMessage());
             }
@@ -261,6 +275,18 @@ public class OxmqQueue<T> implements Queue<T> {
         merged.setKeepLastIfActive(opts.isKeepLastIfActive() || defaultJobOptions.isKeepLastIfActive());
         merged.setKeepLogs(opts.getKeepLogs() > 0 ? opts.getKeepLogs() : defaultJobOptions.getKeepLogs());
         merged.setGroupKey(opts.getGroupKey() != null ? opts.getGroupKey() : defaultJobOptions.getGroupKey());
+        if (opts.getGroup() != null) {
+            merged.setGroup(opts.getGroup());
+        } else if (defaultJobOptions.getGroup() != null) {
+            merged.setGroup(defaultJobOptions.getGroup());
+        }
+        merged.setJobTimeoutMs(opts.getJobTimeoutMs() > 0 ? opts.getJobTimeoutMs() : defaultJobOptions.getJobTimeoutMs());
+        merged.setStackTraceLimit(opts.getStackTraceLimit() > 0 ? opts.getStackTraceLimit() : defaultJobOptions.getStackTraceLimit());
+        merged.setRepeatLimit(opts.getRepeatLimit() > 0 ? opts.getRepeatLimit() : defaultJobOptions.getRepeatLimit());
+        merged.setRepeatEndDate(opts.getRepeatEndDate() != null ? opts.getRepeatEndDate() : defaultJobOptions.getRepeatEndDate());
+        merged.setRepeatStartDate(opts.getRepeatStartDate() != null ? opts.getRepeatStartDate() : defaultJobOptions.getRepeatStartDate());
+        merged.setRepeatOffset(opts.getRepeatOffset() != 0 ? opts.getRepeatOffset() : defaultJobOptions.getRepeatOffset());
+        merged.setRepeatTz(opts.getRepeatTz() != null ? opts.getRepeatTz() : defaultJobOptions.getRepeatTz());
         merged.setTraceparent(opts.getTraceparent() != null ? opts.getTraceparent() : defaultJobOptions.getTraceparent());
         merged.setTracestate(opts.getTracestate() != null ? opts.getTracestate() : defaultJobOptions.getTracestate());
         merged.setTelemetry(opts.getTelemetry() != null ? opts.getTelemetry() : defaultJobOptions.getTelemetry());
@@ -312,16 +338,18 @@ public class OxmqQueue<T> implements Queue<T> {
         StatefulRedisConnection<String, byte[]> binConn = connectionManager.getBinaryConnection();
         String jobId;
         String groupId = options.getGroup() != null ? options.getGroup().getId() : options.getGroupKey();
-        if (delayMs > 0) {
-            jobId = bullScripts.addDelayedJob(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, delayMs);
-        } else if (groupId != null && !groupId.isBlank()) {
+        if (groupId != null && !groupId.isBlank()) {
             long maxSize = options.getGroup() != null ? options.getGroup().getMaxSize() : 0;
             int priority = options.getGroup() != null && options.getGroup().getPriority() > 0
                     ? options.getGroup().getPriority()
                     : options.getPriority();
             String dedupId = options.getDeduplicationId();
+            long dedupTtlMs = options.getDeduplicationTtlMs();
             jobId = extensionScripts.addGroupJob(binConn, queueKeys, customJobId, jobName,
-                    serializedData, serializer.serialize(options), groupId, maxSize, priority, dedupId, now);
+                    serializedData, serializer.serialize(options), groupId, maxSize, priority,
+                    dedupId, dedupTtlMs, 0L, Math.max(0L, delayMs), now);
+        } else if (delayMs > 0) {
+            jobId = bullScripts.addDelayedJob(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, delayMs);
         } else if (options.getPriority() > 0) {
             jobId = bullScripts.addPrioritizedJob(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, options.getPriority());
         } else {
@@ -362,16 +390,18 @@ public class OxmqQueue<T> implements Queue<T> {
         StatefulRedisConnection<String, byte[]> binConn = connectionManager.getBinaryConnection();
         CompletableFuture<String> futureJobId;
         String groupId = options.getGroup() != null ? options.getGroup().getId() : options.getGroupKey();
-        if (delayMs > 0) {
-            futureJobId = bullScripts.addDelayedJobAsync(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, delayMs);
-        } else if (groupId != null && !groupId.isBlank()) {
+        if (groupId != null && !groupId.isBlank()) {
             long maxSize = options.getGroup() != null ? options.getGroup().getMaxSize() : 0;
             int priority = options.getGroup() != null && options.getGroup().getPriority() > 0
                     ? options.getGroup().getPriority()
                     : options.getPriority();
             String dedupId = options.getDeduplicationId();
+            long dedupTtlMs = options.getDeduplicationTtlMs();
             futureJobId = extensionScripts.addGroupJobAsync(binConn, queueKeys, customJobId, jobName,
-                    serializedData, serializer.serialize(options), groupId, maxSize, priority, dedupId, now);
+                    serializedData, serializer.serialize(options), groupId, maxSize, priority,
+                    dedupId, dedupTtlMs, 0L, Math.max(0L, delayMs), now);
+        } else if (delayMs > 0) {
+            futureJobId = bullScripts.addDelayedJobAsync(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, delayMs);
         } else if (options.getPriority() > 0) {
             futureJobId = bullScripts.addPrioritizedJobAsync(binConn, queueKeys, customJobId, jobName, serializedData, optsMap, now, options.getPriority());
         } else {
@@ -594,7 +624,7 @@ public class OxmqQueue<T> implements Queue<T> {
             return switch (state) {
                 case WAITING -> sync.llen(queueKeys.toKey("wait")) + sync.zcard(queueKeys.toKey("prioritized"));
                 case ACTIVE -> sync.llen(queueKeys.toKey("active"));
-                case DELAYED -> sync.zcard(queueKeys.toKey("delayed"));
+                case DELAYED -> sync.zcard(queueKeys.toKey("delayed")) + sync.zcard(queueKeys.toKey("groups:delayed"));
                 case COMPLETED -> sync.zcard(queueKeys.toKey("completed"));
                 case FAILED -> sync.zcard(queueKeys.toKey("failed"));
                 case WAITING_CHILDREN -> sync.zcard(queueKeys.toKey("waiting-children"));
@@ -608,6 +638,7 @@ public class OxmqQueue<T> implements Queue<T> {
                 default -> 0L;
             };
         } catch (Exception e) {
+            log.warn("Failed to count jobs in state {} on queue {}: {}", state, name, e.getMessage());
             return 0L;
         }
     }
@@ -687,8 +718,10 @@ public class OxmqQueue<T> implements Queue<T> {
                         ? options.getGroup().getPriority()
                         : options.getPriority();
                 String dedupId = options.getDeduplicationId();
+                long dedupTtlMs = options.getDeduplicationTtlMs();
                 future = extensionScripts.addGroupJobAsync(binConn, queueKeys, customJobId, jobName,
-                        serializedData, serializer.serialize(options), groupId, maxSize, priority, dedupId, now);
+                        serializedData, serializer.serialize(options), groupId, maxSize, priority,
+                        dedupId, dedupTtlMs, 0L, Math.max(0L, delayMs), now);
             } else {
                 Map<String, Object> optsMap = options.toMap();
                 if (delayMs > 0) {
@@ -820,7 +853,32 @@ public class OxmqQueue<T> implements Queue<T> {
         if (jobId == null || jobId.isBlank()) {
             return "unknown";
         }
-        return bullScripts.getState(connectionManager.getBinaryConnection(), queueKeys, jobId);
+        String state = bullScripts.getState(connectionManager.getBinaryConnection(), queueKeys, jobId);
+        if (state != null && !"unknown".equals(state)) {
+            return state;
+        }
+        try {
+            RedisCommands<String, String> sync = connectionManager.getCommandConnection().sync();
+            if (sync.zscore(queueKeys.toKey("groups:delayed"), jobId) != null) {
+                return "delayed";
+            }
+            String jobKey = queueKeys.toJobKey(jobId);
+            String groupKey = sync.hget(jobKey, "groupKey");
+            if (groupKey == null || groupKey.isBlank()) {
+                groupKey = sync.hget(jobKey, "gid");
+            }
+            if (groupKey != null && !groupKey.isBlank()) {
+                if (sync.lpos(queueKeys.toKey("groups:" + groupKey), jobId) != null) {
+                    return "waiting";
+                }
+                if (sync.zscore(queueKeys.toKey("groups:" + groupKey + ":prioritized"), jobId) != null) {
+                    return "prioritized";
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Failed to inspect virtual group state for job {} on queue {}: {}", jobId, name, e.getMessage());
+        }
+        return state != null ? state : "unknown";
     }
 
     @Override
@@ -969,9 +1027,11 @@ public class OxmqQueue<T> implements Queue<T> {
         if (deduplicationId == null || deduplicationId.isBlank()) {
             return false;
         }
-        RedisCommands<String, String> sync = connectionManager.getCommandConnection().sync();
-        Long del = sync.del(queueKeys.toKey("de:" + deduplicationId));
-        return del != null && del > 0;
+        String existingJobId = getDeduplicationJobId(deduplicationId);
+        boolean removed = existingJobId != null
+                && bullScripts.removeDeduplicationKey(connectionManager.getBinaryConnection(), queueKeys, deduplicationId, existingJobId);
+        Long delPending = connectionManager.getCommandConnection().sync().del(queueKeys.toKey("dn:" + deduplicationId));
+        return removed || (delPending != null && delPending > 0);
     }
 
     @Override
@@ -995,7 +1055,7 @@ public class OxmqQueue<T> implements Queue<T> {
         long intervalMs = every != null ? every.toMillis() : 60_000L;
         long nextMillis = System.currentTimeMillis() + intervalMs;
         String serializedData = serializer.serialize(data);
-        JobOptions options = opts != null ? opts : JobOptions.defaults();
+        JobOptions options = resolveJobOptions(opts);
         String tz = options.getRepeatTz();
         return bullScripts.addJobScheduler(connectionManager.getBinaryConnection(), queueKeys,
             schedulerId, nextMillis, jobName, serializedData, options.toMap(), intervalMs, null, tz);
@@ -1015,7 +1075,7 @@ public class OxmqQueue<T> implements Queue<T> {
         Objects.requireNonNull(schedulerId, "schedulerId must not be null");
         Objects.requireNonNull(jobName, "jobName must not be null");
         Objects.requireNonNull(cronPattern, "cronPattern must not be null");
-        JobOptions options = opts != null ? opts : JobOptions.defaults();
+        JobOptions options = resolveJobOptions(opts);
         String tz = options.getRepeatTz();
         long now = System.currentTimeMillis();
         long nextMillis = io.oxmq.util.CronEvaluator.parse(cronPattern).nextExecution(now, tz);
@@ -1032,6 +1092,11 @@ public class OxmqQueue<T> implements Queue<T> {
     @Override
     public long retryJobs(JobState state, int count, Long timestamp) {
         String stateStr = state != null ? state.getBullMqName() : "failed";
+        if (!"failed".equals(stateStr) && !"completed".equals(stateStr) && !"delayed".equals(stateStr)
+                && !"waiting-children".equals(stateStr)) {
+            throw new IllegalArgumentException(
+                    "retryJobs only supports ZSET states (failed, completed, delayed, waiting-children), got: " + stateStr);
+        }
         long ts = timestamp != null ? timestamp : System.currentTimeMillis();
         var sync = connectionManager.getCommandConnection().sync();
         long countBefore = sync.zcard(queueKeys.toKey(stateStr));
@@ -1143,7 +1208,16 @@ public class OxmqQueue<T> implements Queue<T> {
     @Override
     public io.oxmq.model.JobNode getFlow(String jobId, int maxDepth) {
         try {
-            FlowProducer flowProducer = new FlowProducer(connectionManager, scriptManager, serializer, queueKeys.getPrefix());
+            String clusterTag = null;
+            String flowPrefix = queueKeys.getPrefix();
+            if (flowPrefix.startsWith("{")) {
+                int close = flowPrefix.indexOf('}');
+                if (close > 1 && close + 2 < flowPrefix.length() && flowPrefix.charAt(close + 1) == ':') {
+                    clusterTag = flowPrefix.substring(1, close);
+                    flowPrefix = flowPrefix.substring(close + 2);
+                }
+            }
+            FlowProducer flowProducer = new FlowProducer(connectionManager, scriptManager, serializer, flowPrefix, clusterTag);
             return flowProducer.getFlow(name, jobId, maxDepth);
         } catch (Exception e) {
             log.warn("Failed to get flow for job {} in queue {}: {}", jobId, name, e.getMessage());
@@ -1165,12 +1239,25 @@ public class OxmqQueue<T> implements Queue<T> {
     public Map<String, Object> getJobScheduler(String schedulerId) {
         List<Object> raw = bullScripts.getJobScheduler(connectionManager.getBinaryConnection(), queueKeys, schedulerId);
         Map<String, Object> map = new java.util.LinkedHashMap<>();
-        if (raw != null && raw.size() >= 2) {
-            if (raw.get(0) instanceof Map<?, ?> m) {
-                m.forEach((k, v) -> map.put(k != null ? k.toString() : "", v));
+        if (raw != null && !raw.isEmpty()) {
+            Object fieldsObj = raw.get(0);
+            if (fieldsObj instanceof Map<?, ?> m) {
+                m.forEach((k, v) -> map.put(k != null ? k.toString() : "", toStr(v)));
+            } else if (fieldsObj instanceof List<?> flat) {
+                for (int i = 0; i + 1 < flat.size(); i += 2) {
+                    String k = toStr(flat.get(i));
+                    if (k != null) {
+                        map.put(k, toStr(flat.get(i + 1)));
+                    }
+                }
             }
-            if (raw.get(1) != null) {
-                map.put("nextTimestamp", raw.get(1));
+            if (raw.size() >= 2 && raw.get(1) != null) {
+                String nextTsStr = toStr(raw.get(1));
+                try {
+                    map.put("nextTimestamp", Long.parseLong(nextTsStr));
+                } catch (NumberFormatException ignored) {
+                    map.put("nextTimestamp", nextTsStr);
+                }
             }
         }
         return map;
@@ -1246,20 +1333,20 @@ public class OxmqQueue<T> implements Queue<T> {
 
     @Override
     public Object waitUntilFinished(String jobId, QueueEvents events, Duration timeout) throws Exception {
-        CompletableFuture<Object> future = waitUntilFinishedAsync(jobId, events);
+        CompletableFuture<Object> future = events.waitUntilFinishedAsync(jobId);
         try {
             return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException | InterruptedException | ExecutionException e) {
+        } catch (InterruptedException ie) {
+            future.cancel(true);
+            throw ie;
+        } catch (TimeoutException | ExecutionException e) {
             // Fallback: check if the job actually completed while waiting or if event was dropped
             List<Object> lastCheck = isFinished(jobId, true);
             if (lastCheck != null && !lastCheck.isEmpty()) {
                 int status = ((Number) lastCheck.get(0)).intValue();
                 if (status == 1) {
                     Object val = lastCheck.size() > 1 ? lastCheck.get(1) : null;
-                    if (val instanceof byte[] b) {
-                        return new String(b, StandardCharsets.UTF_8);
-                    }
-                    return val;
+                    return val instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : val;
                 } else if (status == 2) {
                     Object err = lastCheck.size() > 1 ? lastCheck.get(1) : "Job failed";
                     String reason = err instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : String.valueOf(err);
@@ -1278,25 +1365,7 @@ public class OxmqQueue<T> implements Queue<T> {
 
     @Override
     public CompletableFuture<Object> waitUntilFinishedAsync(String jobId, QueueEvents events) {
-        CompletableFuture<Object> future = events.waitUntilFinishedAsync(jobId);
-        List<Object> finishedCheck = isFinished(jobId, true);
-        if (finishedCheck != null && !finishedCheck.isEmpty()) {
-            int status = ((Number) finishedCheck.get(0)).intValue();
-            if (status == 1) {
-                Object val = finishedCheck.size() > 1 ? finishedCheck.get(1) : null;
-                if (val instanceof byte[] b) {
-                    val = new String(b, StandardCharsets.UTF_8);
-                }
-                future.complete(val);
-                return future;
-            } else if (status == 2) {
-                Object err = finishedCheck.size() > 1 ? finishedCheck.get(1) : "Job failed";
-                String reason = err instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : String.valueOf(err);
-                future.completeExceptionally(new RuntimeException(reason));
-                return future;
-            }
-        }
-        return future;
+        return events.waitUntilFinishedAsync(jobId);
     }
 
     @Override
@@ -1408,7 +1477,15 @@ public class OxmqQueue<T> implements Queue<T> {
     @Override
     public Integer getGlobalConcurrency() {
         String val = connectionManager.getCommandConnection().sync().hget(queueKeys.getKey("meta"), "concurrency");
-        return val != null ? Integer.parseInt(val) : null;
+        if (val == null || val.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(val);
+        } catch (NumberFormatException e) {
+            log.warn("Invalid global concurrency value '{}' on queue {}: {}", val, name, e.getMessage());
+            return null;
+        }
     }
 
     @Override
@@ -1468,7 +1545,7 @@ public class OxmqQueue<T> implements Queue<T> {
 
     @Override
     public boolean setGroupRateLimit(String groupId, java.time.Duration duration) {
-        return setGroupRateLimit(groupId, 1, duration);
+        return setGroupRateLimit(groupId, 0, duration);
     }
 
     @Override
@@ -1494,19 +1571,23 @@ public class OxmqQueue<T> implements Queue<T> {
             var sync = connectionManager.getCommandConnection().sync();
             String groupsLimitedKey = queueKeys.toKey("groups:limited");
             Double score = sync.zscore(groupsLimitedKey, groupId);
-            if (score == null) {
-                String groupLimitKey = queueKeys.toKey("groups:" + groupId + ":limit");
-                Long pttl = sync.pttl(groupLimitKey);
-                if (pttl != null && pttl > 0) {
-                    if (maxJobs <= 1) return pttl;
-                    String val = sync.get(groupLimitKey);
-                    int current = val != null ? Integer.parseInt(val) : 0;
-                    if (current >= maxJobs) return pttl;
+            if (score != null) {
+                long remaining = (long) (score - System.currentTimeMillis());
+                if (remaining > 0) {
+                    return remaining;
                 }
-                return 0;
             }
-            long remaining = (long) (score - System.currentTimeMillis());
-            return Math.max(0, remaining);
+            String countKey = queueKeys.toKey("groups:" + groupId + ":limit:count");
+            Long pttl = sync.pttl(countKey);
+            if (pttl != null && pttl > 0) {
+                String val = sync.get(countKey);
+                int current = val != null ? Integer.parseInt(val) : 0;
+                int effectiveMax = Math.max(1, maxJobs);
+                if (current >= effectiveMax) {
+                    return pttl;
+                }
+            }
+            return 0;
         } catch (Exception e) {
             log.warn("Failed to get rate limit TTL for group {} in queue {}: {}", groupId, name, e.getMessage());
             return 0;
@@ -1528,8 +1609,16 @@ public class OxmqQueue<T> implements Queue<T> {
             if (paused != null) allGroups.addAll(paused);
 
             List<String> list = new ArrayList<>(allGroups);
-            int fromIndex = Math.min((int) Math.max(0, start), list.size());
-            int toIndex = stop < 0 ? list.size() : Math.min((int) (stop + 1), list.size());
+            int size = list.size();
+            int fromIndex = start <= 0 ? 0 : (start >= size ? size : (int) start);
+            int toIndex;
+            if (stop < 0) {
+                toIndex = size;
+            } else if (stop >= size) {
+                toIndex = size;
+            } else {
+                toIndex = (int) (stop + 1);
+            }
             if (fromIndex >= toIndex) return Collections.emptyList();
             return list.subList(fromIndex, toIndex);
         } catch (Exception e) {
@@ -1567,13 +1656,13 @@ public class OxmqQueue<T> implements Queue<T> {
     @Override
     public boolean repairGroup(String groupId) {
         if (groupId == null || groupId.isBlank()) return false;
-        int repaired = extensionScripts.repairGroup(connectionManager.getBinaryConnection(), queueKeys, groupId, 1);
+        int repaired = extensionScripts.repairGroup(connectionManager.getBinaryConnection(), queueKeys, groupId, 0);
         return repaired > 0;
     }
 
     @Override
     public int repairMaxedGroups() {
-        return extensionScripts.repairGroup(connectionManager.getBinaryConnection(), queueKeys, "", 1);
+        return extensionScripts.repairGroup(connectionManager.getBinaryConnection(), queueKeys, "", 0);
     }
 
     @Override
@@ -1634,7 +1723,13 @@ public class OxmqQueue<T> implements Queue<T> {
                 Long len = sync.llen(waitKey);
                 counts.put(0, len != null ? len : 0L);
             } else {
-                Long count = sync.zcount(prioKey, io.lettuce.core.Range.create(p.doubleValue(), p.doubleValue()));
+                // Match BullMQ getPriorityScore.lua encoding: priority * 2^32 + (pc % 2^32)
+                double minScore = p.longValue() * 4294967296.0;
+                double nextScore = (p.longValue() + 1L) * 4294967296.0;
+                io.lettuce.core.Range<Double> range = io.lettuce.core.Range.from(
+                        io.lettuce.core.Range.Boundary.including(minScore),
+                        io.lettuce.core.Range.Boundary.excluding(nextScore));
+                Long count = sync.zcount(prioKey, range);
                 counts.put(p, count != null ? count : 0L);
             }
         }
@@ -1684,16 +1779,30 @@ public class OxmqQueue<T> implements Queue<T> {
             return false;
         }
 
-        if (state == JobState.WAITING || state == JobState.DELAYED || state == JobState.PRIORITIZED) {
+        var sync = connectionManager.getCommandConnection().sync();
+        if (state == JobState.WAITING || state == JobState.DELAYED || state == JobState.PRIORITIZED
+                || state == JobState.PAUSED || state == JobState.WAITING_CHILDREN) {
             try {
+                // Also detach from OxMQ virtual group queues before standard BullMQ removal
+                String jobKey = queueKeys.toJobKey(jobId);
+                String groupKey = sync.hget(jobKey, "groupKey");
+                if (groupKey == null || groupKey.isBlank()) {
+                    groupKey = sync.hget(jobKey, "gid");
+                }
+                sync.zrem(queueKeys.toKey("groups:delayed"), jobId);
+                if (groupKey != null && !groupKey.isBlank()) {
+                    String gWaitKey = queueKeys.toKey("groups:" + groupKey);
+                    String gPrioKey = queueKeys.toKey("groups:" + groupKey + ":prioritized");
+                    sync.lrem(gWaitKey, 0, jobId);
+                    sync.zrem(gPrioKey, jobId);
+                }
                 remove(jobId);
             } catch (Exception ignored) {
             }
         }
 
-        var sync = connectionManager.getCommandConnection().sync();
         String controlChannel = queueKeys.toKey("control");
-        String message = "CANCEL:" + jobId + ":" + resolvedReason;
+        String message = OxmqWorker.encodeCancelMessage(jobId, resolvedReason);
         sync.publish(controlChannel, message);
         log.info("Dispatched cluster-wide cancellation for job [id: {}] on queue {}: {}", jobId, name, resolvedReason);
         return true;
@@ -1706,11 +1815,12 @@ public class OxmqQueue<T> implements Queue<T> {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         if (internalQueueEvents != null) {
             try {
                 internalQueueEvents.close();
             } catch (Exception ignored) {}
+            internalQueueEvents = null;
         }
         backend.close();
     }

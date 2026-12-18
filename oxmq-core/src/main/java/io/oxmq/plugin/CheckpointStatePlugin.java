@@ -47,8 +47,10 @@ public class CheckpointStatePlugin implements JobInterceptor {
     private final BiFunction<Job<?>, Object, String> checkpointExtractor;
     private final MeterRegistry meterRegistry;
 
-    // Resilient local memory cache for sub-millisecond reads and Redis disconnection fallback
+    // Local memory fallback cache for Redis outages (reads always check Redis first to prevent split-brain rewind)
     private final ConcurrentMap<String, String> localCheckpointCache = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Counter> commitCounters = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Counter> readCounters = new ConcurrentHashMap<>();
 
     public CheckpointStatePlugin(
             RedisConnectionManager connectionManager,
@@ -79,6 +81,8 @@ public class CheckpointStatePlugin implements JobInterceptor {
 
     @Override
     public InterceptorDecision beforeProcess(Job<?> job) {
+        // Always clear prior thread state so aborted jobs never leak stale checkpoints across pooled threads
+        CURRENT_CHECKPOINT.remove();
         String groupKey = resolveGroupKey(job);
         if (groupKey != null) {
             String checkpoint = getCheckpoint(groupKey).orElse(null);
@@ -140,11 +144,11 @@ public class CheckpointStatePlugin implements JobInterceptor {
 
         if (meterRegistry != null) {
             try {
-                Counter.builder("oxmq.plugin.checkpoint.commits")
+                commitCounters.computeIfAbsent(groupKey, g -> Counter.builder("oxmq.plugin.checkpoint.commits")
                         .description("Checkpoint commits persisted by CheckpointStatePlugin")
                         .tag("namespace", namespace)
-                        .tag("group", groupKey)
-                        .register(meterRegistry)
+                        .tag("group", g)
+                        .register(meterRegistry))
                         .increment();
             } catch (Exception ignored) {}
         }
@@ -161,13 +165,7 @@ public class CheckpointStatePlugin implements JobInterceptor {
             return Optional.empty();
         }
 
-        // Try local cache first
-        String cached = localCheckpointCache.get(groupKey);
-        if (cached != null) {
-            return Optional.of(cached);
-        }
-
-        // Read from Redis
+        // Read Redis first so peer worker pods never rewind behind another node's committed cursor
         if (connectionManager != null) {
             try {
                 StatefulRedisConnection<String, String> conn = connectionManager.getCommandConnection();
@@ -176,13 +174,18 @@ public class CheckpointStatePlugin implements JobInterceptor {
                     localCheckpointCache.put(groupKey, val);
                     recordReadMetric(groupKey);
                     return Optional.of(val);
+                } else {
+                    localCheckpointCache.remove(groupKey);
+                    return Optional.empty();
                 }
             } catch (Exception e) {
                 log.debug("Redis read deferred in CheckpointStatePlugin for group [{}]: {}", groupKey, e.getMessage());
             }
         }
 
-        return Optional.empty();
+        // Fallback to local cache only when Redis is unavailable or unconfigured
+        String cached = localCheckpointCache.get(groupKey);
+        return Optional.ofNullable(cached);
     }
 
     /**
@@ -229,11 +232,11 @@ public class CheckpointStatePlugin implements JobInterceptor {
     private void recordReadMetric(String groupKey) {
         if (meterRegistry != null) {
             try {
-                Counter.builder("oxmq.plugin.checkpoint.reads")
+                readCounters.computeIfAbsent(groupKey, g -> Counter.builder("oxmq.plugin.checkpoint.reads")
                         .description("Checkpoint reads retrieved by CheckpointStatePlugin")
                         .tag("namespace", namespace)
-                        .tag("group", groupKey)
-                        .register(meterRegistry)
+                        .tag("group", g)
+                        .register(meterRegistry))
                         .increment();
             } catch (Exception ignored) {}
         }

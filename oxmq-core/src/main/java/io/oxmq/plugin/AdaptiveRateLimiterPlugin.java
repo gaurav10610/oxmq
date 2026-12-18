@@ -56,8 +56,10 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
     private final Predicate<Throwable> rateLimitMatcher;
     private final MeterRegistry meterRegistry;
 
-    // Local state caches (backed by Redis when available)
+    // Local state caches (backed by Redis when available, with short TTL for multi-pod convergence)
+    private static final long LIMIT_CACHE_TTL_MS = 2000L;
     private final ConcurrentMap<String, AtomicInteger> currentLimits = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Long> limitFetchedAt = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Integer> staticOverrides = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Long> dampingExpiryTimestamps = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Long> lastNegativeCheckTimestamps = new ConcurrentHashMap<>();
@@ -66,6 +68,8 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
     private final ConcurrentMap<String, AtomicLong> downgradeCounters = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Counter> upgradeMetricCounters = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Counter> downgradeMetricCounters = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Object> groupLocks = new ConcurrentHashMap<>();
+    private final java.util.Set<String> registeredGauges = ConcurrentHashMap.newKeySet();
 
     public AdaptiveRateLimiterPlugin(
             RedisConnectionManager connectionManager,
@@ -118,7 +122,7 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
             return ErrorDecision.bubbleUp();
         }
 
-        if (error instanceof RateLimitCooldownException || rateLimitMatcher.test(error)) {
+        if (rateLimitMatcher.test(error)) {
             recordThrottle(groupKey);
         }
 
@@ -128,31 +132,39 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
     /**
      * Records a rate-limiting throttle event for a group, triggering Multiplicative Decrease and damping lock.
      */
-    public synchronized void recordThrottle(String groupKey) {
+    public void recordThrottle(String groupKey) {
         if (groupKey == null || isStaticOverride(groupKey)) {
             return;
         }
+        Object lock = groupLocks.computeIfAbsent(groupKey, k -> new Object());
+        synchronized (lock) {
+            if (isStaticOverride(groupKey)) {
+                return;
+            }
+            int current = getLimit(groupKey);
+            int downgraded = Math.max(minLimit, (int) Math.round(current * backoffFactor));
 
-        int current = getLimit(groupKey);
-        int downgraded = Math.max(minLimit, (int) Math.round(current * backoffFactor));
+            // Activate oscillation damping lock (sync to Redis even at floor so peer pods honor it)
+            long dampingUntil = System.currentTimeMillis() + dampingDuration.toMillis();
+            dampingExpiryTimestamps.put(groupKey, dampingUntil);
+            lastNegativeCheckTimestamps.remove(groupKey);
+            cleanCounters.computeIfAbsent(groupKey, k -> new AtomicInteger(0)).set(0);
 
-        // Activate oscillation damping lock
-        long dampingUntil = System.currentTimeMillis() + dampingDuration.toMillis();
-        dampingExpiryTimestamps.put(groupKey, dampingUntil);
-        cleanCounters.computeIfAbsent(groupKey, k -> new AtomicInteger(0)).set(0);
+            if (downgraded != current) {
+                currentLimits.computeIfAbsent(groupKey, k -> new AtomicInteger(current)).set(downgraded);
+                limitFetchedAt.put(groupKey, System.currentTimeMillis());
+                downgradeCounters.computeIfAbsent(groupKey, k -> new AtomicLong(0)).incrementAndGet();
+                syncLimitToRedis(groupKey, downgraded, dampingUntil);
 
-        if (downgraded != current) {
-            currentLimits.computeIfAbsent(groupKey, k -> new AtomicInteger(current)).set(downgraded);
-            long downs = downgradeCounters.computeIfAbsent(groupKey, k -> new AtomicLong(0)).incrementAndGet();
-            syncLimitToRedis(groupKey, downgraded, dampingUntil);
+                incrementDowngradeMetric(groupKey);
 
-            incrementDowngradeMetric(groupKey);
-
-            log.warn("AdaptiveRateLimiter: Group [{}] throttled! Multiplicative Decrease: {} -> {} ops/s. Upgrades locked for {}s.",
-                    groupKey, current, downgraded, dampingDuration.toSeconds());
-        } else {
-            log.warn("AdaptiveRateLimiter: Group [{}] throttled at floor ({} ops/s). Upgrades locked for {}s.",
-                    groupKey, minLimit, dampingDuration.toSeconds());
+                log.warn("AdaptiveRateLimiter: Group [{}] throttled! Multiplicative Decrease: {} -> {} ops/s. Upgrades locked for {}ms.",
+                        groupKey, current, downgraded, dampingDuration.toMillis());
+            } else {
+                syncLimitToRedis(groupKey, minLimit, dampingUntil);
+                log.warn("AdaptiveRateLimiter: Group [{}] throttled at floor ({} ops/s). Upgrades locked for {}ms.",
+                        groupKey, minLimit, dampingDuration.toMillis());
+            }
         }
     }
 
@@ -206,13 +218,19 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
         int cleanCount = counter.incrementAndGet();
 
         if (cleanCount >= cleanThreshold) {
-            synchronized (counter) {
+            Object lock = groupLocks.computeIfAbsent(groupKey, k -> new Object());
+            synchronized (lock) {
+                if (System.currentTimeMillis() < getDampingExpiry(groupKey)) {
+                    counter.set(0);
+                    return;
+                }
                 if (counter.get() >= cleanThreshold) {
                     counter.set(0);
                     int curLimit = getLimit(groupKey);
                     if (curLimit < maxLimit) {
                         int upgraded = Math.min(maxLimit, curLimit + increaseStep);
                         currentLimits.computeIfAbsent(groupKey, k -> new AtomicInteger(curLimit)).set(upgraded);
+                        limitFetchedAt.put(groupKey, System.currentTimeMillis());
                         upgradeCounters.computeIfAbsent(groupKey, k -> new AtomicLong(0)).incrementAndGet();
                         syncLimitToRedis(groupKey, upgraded, 0L);
 
@@ -239,17 +257,19 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
             return staticLimit;
         }
 
-        // Check local cached value
+        long now = System.currentTimeMillis();
         AtomicInteger cached = currentLimits.get(groupKey);
-        if (cached != null) {
+        Long fetchedAt = limitFetchedAt.get(groupKey);
+        if (cached != null && fetchedAt != null && (now - fetchedAt) < LIMIT_CACHE_TTL_MS) {
             return cached.get();
         }
 
-        // Try reading from Redis if connected
+        // Refresh from Redis so peer pods converge on downgrades/upgrades
         if (connectionManager != null) {
             try {
                 StatefulRedisConnection<String, String> conn = connectionManager.getCommandConnection();
                 String val = conn.sync().hget(keyPrefix + ":limits", groupKey);
+                limitFetchedAt.put(groupKey, now);
                 if (val != null) {
                     int redisLimit = Integer.parseInt(val);
                     currentLimits.computeIfAbsent(groupKey, k -> new AtomicInteger(redisLimit)).set(redisLimit);
@@ -261,8 +281,13 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
             }
         }
 
+        if (cached != null) {
+            return cached.get();
+        }
+
         // Initialize with default
         currentLimits.computeIfAbsent(groupKey, k -> new AtomicInteger(defaultInitialLimit));
+        limitFetchedAt.put(groupKey, now);
         registerGaugeIfNeeded(groupKey);
         return defaultInitialLimit;
     }
@@ -292,6 +317,13 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
     public void clearStaticOverride(String groupKey) {
         if (groupKey == null) return;
         staticOverrides.remove(groupKey);
+        limitFetchedAt.remove(groupKey);
+        if (connectionManager != null) {
+            try {
+                connectionManager.getCommandConnection().sync().hdel(keyPrefix + ":limits", groupKey);
+            } catch (Exception ignored) {}
+        }
+        currentLimits.remove(groupKey);
         log.info("AdaptiveRateLimiter: Static override cleared for [{}]; adaptive tuning re-enabled", groupKey);
     }
 
@@ -314,6 +346,11 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
         if (groupKey != null) {
             dampingExpiryTimestamps.remove(groupKey);
             lastNegativeCheckTimestamps.remove(groupKey);
+            if (connectionManager != null) {
+                try {
+                    connectionManager.getCommandConnection().sync().del(keyPrefix + ":damping:" + groupKey);
+                } catch (Exception ignored) {}
+            }
         }
     }
 
@@ -386,7 +423,7 @@ public class AdaptiveRateLimiterPlugin implements JobInterceptor {
     }
 
     private void registerGaugeIfNeeded(String groupKey) {
-        if (meterRegistry != null) {
+        if (meterRegistry != null && registeredGauges.add(groupKey)) {
             try {
                 Gauge.builder("oxmq.plugin.adaptive.capacity", () -> getLimit(groupKey))
                         .description("Current dynamic capacity limit enforced by AdaptiveRateLimiterPlugin")

@@ -570,7 +570,7 @@ public interface Queue<T> extends Closeable {
      * @return true if rate limit was applied
      */
     default boolean setGroupRateLimit(String groupId, java.time.Duration duration) {
-        return setGroupRateLimit(groupId, 1, duration);
+        return setGroupRateLimit(groupId, 0, duration);
     }
 
     /**

@@ -55,14 +55,17 @@ public class InMemoryOxmqOutboxRepository implements OxmqOutboxRepository {
 
     @Override
     public void markFailed(String id, String error) {
-        OxmqOutboxRecord record = storage.get(id);
-        if (record != null) {
-            record.setAttempts(record.getAttempts() + 1);
-            record.setLastError(error);
-            if (record.getAttempts() >= 10) {
-                record.setStatus(OxmqOutboxRecord.Status.FAILED);
+        storage.computeIfPresent(id, (k, record) -> {
+            synchronized (record) {
+                int attempts = record.getAttempts() + 1;
+                record.setAttempts(attempts);
+                record.setLastError(error);
+                if (attempts >= 10) {
+                    record.setStatus(OxmqOutboxRecord.Status.FAILED);
+                }
             }
-        }
+            return record;
+        });
     }
 
     @Override

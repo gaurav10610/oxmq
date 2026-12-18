@@ -4,12 +4,12 @@ import io.lettuce.core.KeyScanCursor;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.ScanArgs;
 import io.lettuce.core.ScanCursor;
-import io.lettuce.core.api.StatefulRedisConnection;
+import io.lettuce.core.SetArgs;
 import io.lettuce.core.api.sync.RedisCommands;
 import io.lettuce.core.pubsub.RedisPubSubAdapter;
 import io.lettuce.core.pubsub.RedisPubSubListener;
-import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import io.oxmq.client.RedisConnectionManager;
+import io.oxmq.concurrent.DispatcherExecutorFactory;
 import io.oxmq.serializer.JacksonJobSerializer;
 import io.oxmq.serializer.JobSerializer;
 import org.slf4j.Logger;
@@ -39,9 +39,9 @@ public class OxmqRelay implements AutoCloseable {
     private final String retainedKeyPrefix;
     private final String retainedTopicsSetKey;
 
-    private final StatefulRedisPubSubConnection<String, String> pubSubConn;
     private final RedisPubSubListener<String, String> pubSubListener;
     private final List<RegisteredSubscription> subscriptions = new CopyOnWriteArrayList<>();
+    private final ExecutorService dispatchExecutor;
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final ScheduledFuture<?> heartbeatTask;
 
@@ -51,6 +51,7 @@ public class OxmqRelay implements AutoCloseable {
         private final boolean isCatchAll;
         private final boolean isExact;
         private final Consumer<RelayMessage> handler;
+        private final List<RegisteredSubscription> registry;
         private final AtomicBoolean active = new AtomicBoolean(true);
         private final Set<String> seenMessageIds = Collections.synchronizedSet(
             Collections.newSetFromMap(new LinkedHashMap<String, Boolean>(128, 0.75f, true) {
@@ -61,9 +62,10 @@ public class OxmqRelay implements AutoCloseable {
             })
         );
 
-        RegisteredSubscription(String pattern, Consumer<RelayMessage> handler) {
+        RegisteredSubscription(String pattern, Consumer<RelayMessage> handler, List<RegisteredSubscription> registry) {
             this.pattern = pattern;
             this.handler = handler;
+            this.registry = registry;
             this.isCatchAll = "*".equals(pattern) || ">".equals(pattern);
             this.isExact = !isCatchAll && !pattern.contains("*") && !pattern.contains(">");
             this.patternSegments = (isExact || isCatchAll) ? null : pattern.split("\\.");
@@ -76,7 +78,9 @@ public class OxmqRelay implements AutoCloseable {
 
         @Override
         public void unsubscribe() {
-            active.set(false);
+            if (active.compareAndSet(true, false)) {
+                registry.remove(this);
+            }
         }
 
         @Override
@@ -120,20 +124,35 @@ public class OxmqRelay implements AutoCloseable {
         this.retainedKeyPrefix = prefix + ":retained:";
         this.retainedTopicsSetKey = prefix + ":retained_topics";
 
-        this.pubSubConn = connectionManager.getPubSubConnection();
+        this.dispatchExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "oxmq-relay-" + nodeId);
+            t.setDaemon(true);
+            return t;
+        });
         this.pubSubListener = new RedisPubSubAdapter<>() {
             @Override
             public void message(String channel, String message) {
                 if (eventsChannel.equals(channel) && message != null) {
-                    dispatchIncomingMessage(message);
+                    // Dispatch off Lettuce's Netty I/O event loop so blocking handlers never stall Redis I/O
+                    if (running.get()) {
+                        dispatchExecutor.execute(() -> dispatchIncomingMessage(message));
+                    }
                 }
             }
         };
-        this.pubSubConn.addListener(this.pubSubListener);
-        this.pubSubConn.sync().subscribe(eventsChannel);
-
-        // Synchronously register initial lease so node is immediately visible
-        renewLease();
+        try {
+            this.connectionManager.subscribeChannel(eventsChannel, this.pubSubListener);
+            // Synchronously register initial lease so node is immediately visible
+            renewLease();
+        } catch (RuntimeException e) {
+            this.running.set(false);
+            this.connectionManager.unsubscribeChannel(eventsChannel, this.pubSubListener);
+            this.dispatchExecutor.shutdownNow();
+            if (this.ownsConnectionManager) {
+                this.connectionManager.close();
+            }
+            throw e;
+        }
 
         this.heartbeatTask = io.oxmq.watchdog.WatchdogScheduler.sharedScheduler()
                 .scheduleWithFixedDelay(this::renewLease, 5, 5, TimeUnit.SECONDS);
@@ -179,8 +198,8 @@ public class OxmqRelay implements AutoCloseable {
         RedisCommands<String, String> sync = connectionManager.getCommandConnection().sync();
         if (isRetained) {
             String retainKey = retainedKeyPrefix + topic;
-            sync.set(retainKey, messageJson);
-            sync.pexpire(retainKey, retain.toMillis());
+            long retainMs = Math.max(1L, retain.toMillis());
+            sync.set(retainKey, messageJson, SetArgs.Builder.px(retainMs));
             sync.sadd(retainedTopicsSetKey, topic);
         }
 
@@ -204,7 +223,7 @@ public class OxmqRelay implements AutoCloseable {
             throw new IllegalStateException("OxmqRelay is closed");
         }
 
-        RegisteredSubscription sub = new RegisteredSubscription(topicPattern, handler);
+        RegisteredSubscription sub = new RegisteredSubscription(topicPattern, handler, subscriptions);
         subscriptions.add(sub);
 
         // Immediately dispatch matching retained messages
@@ -282,17 +301,14 @@ public class OxmqRelay implements AutoCloseable {
         while (pi < pSegments.length && ti < tSegments.length) {
             String p = pSegments[pi];
             if (">".equals(p)) {
-                return true;
+                // '>' is a trailing multi-segment wildcard matching one or more segments
+                return pi == pSegments.length - 1;
             }
             if (!"*".equals(p) && !p.equals(tSegments[ti])) {
                 return false;
             }
             pi++;
             ti++;
-        }
-
-        if (pi < pSegments.length && ">".equals(pSegments[pi])) {
-            return true;
         }
 
         return pi == pSegments.length && ti == tSegments.length;
@@ -303,8 +319,7 @@ public class OxmqRelay implements AutoCloseable {
         try {
             RedisCommands<String, String> sync = connectionManager.getCommandConnection().sync();
             String key = nodesKeyPrefix + nodeId;
-            sync.set(key, String.valueOf(System.currentTimeMillis()));
-            sync.pexpire(key, 15000);
+            sync.set(key, String.valueOf(System.currentTimeMillis()), SetArgs.Builder.px(15000));
         } catch (Exception e) {
             log.debug("Failed to renew relay node lease for {}: {}", nodeId, e.getMessage());
         }
@@ -356,14 +371,8 @@ public class OxmqRelay implements AutoCloseable {
                 sync.del(nodesKeyPrefix + nodeId);
             } catch (Exception ignored) {}
 
-            if (pubSubConn != null) {
-                try {
-                    pubSubConn.sync().unsubscribe(eventsChannel);
-                    if (pubSubListener != null) {
-                        pubSubConn.removeListener(pubSubListener);
-                    }
-                } catch (Exception ignored) {}
-            }
+            connectionManager.unsubscribeChannel(eventsChannel, pubSubListener);
+            dispatchExecutor.shutdown();
 
             if (ownsConnectionManager && connectionManager != null) {
                 connectionManager.close();

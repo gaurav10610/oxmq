@@ -66,17 +66,41 @@ public class BullMsgPack {
     public static byte[] buildAddJobArgs(String keyPrefix, String customId, String name,
                                          long timestamp, String parentKey, Map<String, Object> parent,
                                          String repeatJobKey, String deduplicationId) {
-        Object[] args = new Object[]{
-            keyPrefix != null ? keyPrefix : "",
-            customId != null ? customId : "",
-            name != null ? name : "",
-            timestamp,
-            parentKey,
-            parentKey != null && !parentKey.isBlank() ? parentKey + ":dependencies" : null,
-            parent,
-            repeatJobKey,
-            deduplicationId != null && !deduplicationId.isBlank() ? keyPrefix + "de:" + deduplicationId : null
-        };
+        return buildAddJobArgs(keyPrefix, customId, name, timestamp, parentKey, parent,
+                repeatJobKey, deduplicationId, false);
+    }
+
+    /**
+     * Builds BullMQ ARGV[1] msgpacked arguments array including optional {@code deferParentRelease}
+     * (element 10, introduced in BullMQ v6.7 for race-free flow tree insertion).
+     */
+    public static byte[] buildAddJobArgs(String keyPrefix, String customId, String name,
+                                         long timestamp, String parentKey, Map<String, Object> parent,
+                                         String repeatJobKey, String deduplicationId, boolean deferParentRelease) {
+        Object[] args = deferParentRelease
+            ? new Object[]{
+                keyPrefix != null ? keyPrefix : "",
+                customId != null ? customId : "",
+                name != null ? name : "",
+                timestamp,
+                parentKey,
+                parentKey != null && !parentKey.isBlank() ? parentKey + ":dependencies" : null,
+                parent,
+                repeatJobKey,
+                deduplicationId != null && !deduplicationId.isBlank() ? keyPrefix + "de:" + deduplicationId : null,
+                Boolean.TRUE
+            }
+            : new Object[]{
+                keyPrefix != null ? keyPrefix : "",
+                customId != null ? customId : "",
+                name != null ? name : "",
+                timestamp,
+                parentKey,
+                parentKey != null && !parentKey.isBlank() ? parentKey + ":dependencies" : null,
+                parent,
+                repeatJobKey,
+                deduplicationId != null && !deduplicationId.isBlank() ? keyPrefix + "de:" + deduplicationId : null
+            };
         return pack(args);
     }
 

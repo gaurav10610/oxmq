@@ -34,6 +34,8 @@ class OxmqOutboxIntegrationTest {
 
     record PaymentData(String orderId, double amount) {}
 
+    private io.lettuce.core.RedisClient redisClient;
+
     @BeforeEach
     void setUp() {
         queueName = "outbox-test-" + UUID.randomUUID();
@@ -41,7 +43,7 @@ class OxmqOutboxIntegrationTest {
         repository = new InMemoryOxmqOutboxRepository();
         serializer = new JacksonJobSerializer();
 
-        io.lettuce.core.RedisClient redisClient = io.lettuce.core.RedisClient.create("redis://localhost:6379");
+        redisClient = io.lettuce.core.RedisClient.create("redis://localhost:6379");
         io.oxmq.lua.LuaScriptManager scriptManager = new io.oxmq.lua.LuaScriptManager();
         io.oxmq.metrics.OxmqMetrics metrics = new io.oxmq.metrics.OxmqMetrics(null);
 
@@ -63,6 +65,9 @@ class OxmqOutboxIntegrationTest {
         }
         if (connectionManager != null) {
             try { connectionManager.close(); } catch (Exception ignored) {}
+        }
+        if (redisClient != null) {
+            try { redisClient.shutdown(); } catch (Exception ignored) {}
         }
     }
 

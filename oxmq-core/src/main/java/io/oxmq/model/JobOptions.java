@@ -105,9 +105,7 @@ public class JobOptions {
 
     public void setKeepCompletedJobs(KeepJobs keepCompletedJobs) {
         this.keepCompletedJobs = keepCompletedJobs;
-        if (keepCompletedJobs != null && keepCompletedJobs.getCount() == 0 && keepCompletedJobs.getAgeSeconds() == 0) {
-            this.removeOnComplete = true;
-        }
+        this.removeOnComplete = (keepCompletedJobs != null && keepCompletedJobs.getCount() == 0 && keepCompletedJobs.getAgeSeconds() == 0);
     }
 
     @com.fasterxml.jackson.annotation.JsonSetter("removeOnComplete")
@@ -119,9 +117,9 @@ public class JobOptions {
             this.keepCompletedJobs = KeepJobs.count(n.intValue());
         } else if (value instanceof Map<?, ?> m) {
             this.removeOnComplete = false;
-            int count = m.containsKey("count") ? ((Number) m.get("count")).intValue() : -1;
-            long age = m.containsKey("age") ? ((Number) m.get("age")).longValue() : 0;
-            int limit = m.containsKey("limit") ? ((Number) m.get("limit")).intValue() : 1000;
+            int count = m.get("count") instanceof Number n ? n.intValue() : -1;
+            long age = m.get("age") instanceof Number n ? n.longValue() : 0L;
+            int limit = m.get("limit") instanceof Number n ? n.intValue() : 1000;
             this.keepCompletedJobs = new KeepJobs(count, age, limit);
         }
     }
@@ -154,9 +152,7 @@ public class JobOptions {
 
     public void setKeepFailedJobs(KeepJobs keepFailedJobs) {
         this.keepFailedJobs = keepFailedJobs;
-        if (keepFailedJobs != null && keepFailedJobs.getCount() == 0 && keepFailedJobs.getAgeSeconds() == 0) {
-            this.removeOnFail = true;
-        }
+        this.removeOnFail = (keepFailedJobs != null && keepFailedJobs.getCount() == 0 && keepFailedJobs.getAgeSeconds() == 0);
     }
 
     @com.fasterxml.jackson.annotation.JsonSetter("removeOnFail")
@@ -168,9 +164,9 @@ public class JobOptions {
             this.keepFailedJobs = KeepJobs.count(n.intValue());
         } else if (value instanceof Map<?, ?> m) {
             this.removeOnFail = false;
-            int count = m.containsKey("count") ? ((Number) m.get("count")).intValue() : -1;
-            long age = m.containsKey("age") ? ((Number) m.get("age")).longValue() : 0;
-            int limit = m.containsKey("limit") ? ((Number) m.get("limit")).intValue() : 1000;
+            int count = m.get("count") instanceof Number n ? n.intValue() : -1;
+            long age = m.get("age") instanceof Number n ? n.longValue() : 0L;
+            int limit = m.get("limit") instanceof Number n ? n.intValue() : 1000;
             this.keepFailedJobs = new KeepJobs(count, age, limit);
         }
     }
@@ -475,7 +471,7 @@ public class JobOptions {
         if (repeatTz != null) map.put("tz", repeatTz);
         if (backoff != null) {
             if (backoff instanceof BackoffStrategy.Exponential exp) {
-                map.put("backoff", Map.of("type", "exponential", "delay", exp.initialDelayMs()));
+                map.put("backoff", Map.of("type", "exponential", "delay", exp.initialDelayMs(), "maxDelay", exp.maxDelayMs()));
             } else if (backoff instanceof BackoffStrategy.Fixed fixed) {
                 map.put("backoff", Map.of("type", "fixed", "delay", fixed.delayMs()));
             } else if (backoff instanceof BackoffStrategy.Custom custom) {

@@ -183,20 +183,53 @@ class ComprehensiveBullMqParityIntegrationTest {
     }
 
     @Test
-    @DisplayName("Group Rate Limiting with maxJobs quota and TTL inspection")
-    void testGroupRateLimitWithMaxJobsAndTtl() {
+    @DisplayName("Group Rate Limiting enforces immediate cooldown (2-arg) and persistent windowed quota (3-arg)")
+    void testGroupRateLimitWithMaxJobsAndTtl() throws Exception {
+        String cooldownGroup = "tenant-cooldown";
+        assertEquals(0, queue.getGroupRateLimitTtl(cooldownGroup), "Initially group should have 0 TTL");
+
+        // 2-arg immediate cooldown: sets groups:limited immediately
+        boolean cooldownApplied = queue.setGroupRateLimit(cooldownGroup, Duration.ofSeconds(30));
+        assertTrue(cooldownApplied, "Immediate cooldown should be applied to group");
+        long cooldownTtl = queue.getGroupRateLimitTtl(cooldownGroup);
+        assertTrue(cooldownTtl > 0 && cooldownTtl <= 30000,
+                "Immediate cooldown TTL should be positive and <= 30,000 ms, was: " + cooldownTtl);
+
+        // 3-arg persistent windowed quota: 5 jobs per 30s window (does not immediately block before jobs run)
         String groupId = "tenant-xyz";
-        assertEquals(0, queue.getGroupRateLimitTtl(groupId), "Initially group should have 0 TTL");
-
-        // Apply rate limit with maxJobs = 5 and duration = 30 seconds
         boolean applied = queue.setGroupRateLimit(groupId, 5, Duration.ofSeconds(30));
-        assertTrue(applied, "Rate limit should be applied to group");
+        assertTrue(applied, "Windowed quota rule should be registered for group");
+        assertEquals(0, queue.getGroupRateLimitTtl(groupId, 5),
+                "Quota rule should have 0 TTL before maxJobs are consumed in the window");
 
-        long ttl = queue.getGroupRateLimitTtl(groupId, 5);
-        assertTrue(ttl > 0 && ttl <= 30000, "Group TTL should be positive and <= 30,000 ms, was: " + ttl);
+        for (int i = 0; i < 7; i++) {
+            queue.add("item-" + i, "payload-" + i,
+                    JobOptions.builder().group(GroupOptions.builder().id(groupId).build()).build());
+        }
 
-        long ttlSingle = queue.getGroupRateLimitTtl(groupId);
-        assertTrue(ttlSingle > 0, "Group TTL without maxJobs parameter should also be positive");
+        CountDownLatch fiveProcessed = new CountDownLatch(5);
+        java.util.concurrent.atomic.AtomicInteger processedCount = new java.util.concurrent.atomic.AtomicInteger();
+        OxmqWorker<String> worker = OxmqWorker.<String>builder()
+                .queueName(queueName)
+                .connectionManager(connectionManager)
+                .concurrency(2)
+                .pollIntervalMs(25)
+                .processor(job -> {
+                    processedCount.incrementAndGet();
+                    fiveProcessed.countDown();
+                    return "ok";
+                })
+                .build();
+        worker.start();
+        try {
+            assertTrue(fiveProcessed.await(5, TimeUnit.SECONDS), "First 5 jobs should execute within quota window");
+            Thread.sleep(250);
+            assertEquals(5, processedCount.get(), "Jobs 6 and 7 must stay throttled during the active 30s window");
+            long ttl = queue.getGroupRateLimitTtl(groupId, 5);
+            assertTrue(ttl > 0 && ttl <= 30000, "Group TTL should be positive and <= 30,000 ms once quota is exhausted, was: " + ttl);
+        } finally {
+            worker.close();
+        }
     }
 
     @Test
