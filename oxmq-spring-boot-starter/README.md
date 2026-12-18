@@ -1,9 +1,8 @@
 # 🍃 OxMQ Spring Boot 3+ Starter (`oxmq-spring-boot-starter`)
 
 <p align="center">
-  <a href="https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-spring-boot-starter"><img src="https://img.shields.io/badge/Maven%20Central-v1.7.0-C71A36.svg" alt="Maven Central v1.7.0"></a>
-  <a href="https://github.com/gaurav10610/oxmq/releases/tag/v1.7.0"><img src="https://img.shields.io/badge/Release-v1.7.0-blue.svg" alt="Release v1.7.0"></a>
-  <a href="https://jitpack.io/#gaurav10610/oxmq"><img src="https://img.shields.io/badge/JitPack-v1.7.0-brightgreen.svg" alt="JitPack"></a>
+  <a href="https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0"><img src="https://img.shields.io/badge/Release-v1.11.0-blue.svg" alt="Release v1.11.0"></a>
+  <a href="https://github.com/gaurav10610/oxmq/packages"><img src="https://img.shields.io/badge/GitHub%20Packages-v1.11.0-181717.svg" alt="GitHub Packages v1.11.0"></a>
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F.svg" alt="Spring Boot 3"></a>
   <a href="https://openjdk.org/projects/jdk/17/"><img src="https://img.shields.io/badge/Java-17%2B%20%7C%2021%2B%20LTS-orange.svg" alt="Java 17+ and 21+ LTS"></a>
 </p>
@@ -14,18 +13,18 @@
 
 ## 📦 Maven / Gradle Dependency
 
-### Maven Central (Global Standard — Zero Config)
+### GitHub Releases / GitHub Packages
 ```xml
 <dependency>
     <groupId>io.github.gaurav10610</groupId>
     <artifactId>oxmq-spring-boot-starter</artifactId>
-    <version>1.7.0</version>
+    <version>1.11.0</version>
 </dependency>
 ```
 
 ### Gradle
 ```kotlin
-implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.7.0")
+implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0")
 ```
 
 ---
@@ -56,12 +55,10 @@ oxmq:
   virtual-threads: true            # Java 21 Loom (auto platform fallback on Java 17)
   metrics-enabled: true            # Native Micrometer telemetry
   default-job-options:
-    remove-on-complete:
-      count: 1000                  # Keep latest 1,000 completed jobs
-      age-seconds: 86400           # Purge completed jobs older than 24h
-    remove-on-fail:
-      count: 5000                  # Retain up to 5,000 failed jobs for debugging
-      age-seconds: 604800          # Purge failed jobs older than 7 days
+    remove-on-complete-count: 1000         # Keep latest 1,000 completed jobs
+    remove-on-complete-age-seconds: 86400  # Purge completed jobs older than 24h
+    remove-on-fail-count: 5000             # Retain up to 5,000 failed jobs for debugging
+    remove-on-fail-age-seconds: 604800     # Purge failed jobs older than 7 days
 ```
 
 ---

@@ -25,7 +25,7 @@ features:
     details: Replace heavy OS threads with lightweight Virtual Threads on Java 21+ (graceful platform thread fallback on Java 17 LTS). Scale to thousands of concurrent blocking I/O jobs without carrier thread starvation.
   - icon: ⚡
     title: The Java Alternative to BullMQ
-    details: Direct execution of 49 official BullMQ Lua scripts for atomic Redis state transitions, rate limiting, and parent-child workflows with zero custom Lua and 100% wire parity.
+    details: Executes 64 unmodified upstream BullMQ v6.7.16 Lua scripts (+ 72 includes) alongside 12 isolated Apache 2.0 extension scripts for Virtual Queue Groups and atomic batch dequeue.
   - icon: 🧩
     title: 5 Native Plugins & Interceptors
     details: Non-intrusive JobInterceptor pipeline. Includes GroupRateLimiterPlugin, RateLimitSentinelPlugin (HTTP 429 cooldowns), PriorityQuotaGovernorPlugin, AdaptiveRateLimiterPlugin (AIMD dynamic capacity), and CheckpointStatePlugin.
@@ -81,7 +81,7 @@ features:
     <img src="/assets/oxmq-architecture.gif" alt="OxMQ Architecture Motion Diagram" style="width: 100%; border-radius: 12px;" />
   </video>
   <p style="font-size: 0.9rem; color: #94a3b8; margin: 0.8rem 0 0.4rem 0;">
-    <em>🎬 OxMQ End-to-End Architecture: Redis 49 Lua Scripts, Project Loom Concurrency, and Atomic Job Lifecycle (Click to zoom / fullscreen)</em>
+    <em>OxMQ End-to-End Architecture: 64 Unmodified BullMQ v6.7.16 Lua Scripts + 12 Apache 2.0 Extension Scripts, Project Loom Concurrency, and Atomic Job Lifecycle</em>
   </p>
 </div>
 
@@ -183,7 +183,8 @@ public class OrderController {
         Job<OrderPayload> job = oxmqTemplate.send("orders", "charge-card", order);
         
         // Reactively await completion via Redis stream events without blocking carrier threads
-        return oxmqTemplate.waitUntilFinishedAsync("orders", job.getId(), Duration.ofSeconds(15))
+        return oxmqTemplate.waitUntilFinishedAsync("orders", job.getId())
+                .orTimeout(15, TimeUnit.SECONDS)
                 .thenApply(res -> ResponseEntity.ok((PaymentResult) res))
                 .exceptionally(ex -> ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).build());
     }
@@ -203,9 +204,8 @@ oxmq:
   metrics-enabled: true
   max-len-events: 10000    # Bounds Redis event stream
   default-job-options:
-    remove-on-complete:
-      count: 1000          # Keep latest 1,000 completed jobs
-      age-seconds: 86400   # Evict completed jobs older than 24h
+    remove-on-complete-count: 1000         # Keep latest 1,000 completed jobs
+    remove-on-complete-age-seconds: 86400  # Evict completed jobs older than 24h
 ```
 
 ```java [Enterprise Plugins & Quota Sentinel]

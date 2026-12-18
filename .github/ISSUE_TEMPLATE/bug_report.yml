@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in OxMQ
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce / minimal snippet
+      render: java
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OxMQ Version
+      placeholder: "1.11.0"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (Java, Spring Boot, Redis)
+      placeholder: "Java 21.0.13, Spring Boot 3.3.0, Redis 7.x"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or stack trace
+      render: text

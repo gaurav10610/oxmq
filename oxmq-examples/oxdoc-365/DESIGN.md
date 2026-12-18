@@ -86,7 +86,7 @@ OxDoc 365 pairs **domain-specialized queues** with a **unified tenant-level toke
 * **Dynamic Headroom Yielding:** When tenant token bucket headroom $< 25\%$, backward crawl workers yield via `InterceptorDecision.delay(200ms, true)`.
 * **Auto-Save Debouncing:** 15s debounce window with `keepLastIfActive: true` using OxMQ native `debounce()` collapses Office 365 auto-save bursts into 1 inspection job.
 * **Strict 200 MB Redis Memory Ceiling & Reactive Backpressure:**
-  - Managed by [`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) and OxMQ native [`JobInterceptor`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java).
+  - Managed by [`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) and OxMQ native [`JobInterceptor`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java).
   - Dual-sensing monitors Redis `used_memory` (trigger at 85% / 170 MB, recovery at 60% / 120 MB) and downstream queue backlog (trigger at 35,000 jobs, recovery at 10,000 jobs).
   - When backpressured, delta continuation requests are paced with `delay(2500ms, true)` without consuming retry attempts.
   - Priority 1 real-time forward scans bypass backpressure completely, ensuring live user uploads are never throttled.

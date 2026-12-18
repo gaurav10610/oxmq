@@ -6,7 +6,7 @@ This document provides a factual, technically grounded engineering comparison of
 
 ## 📊 Architectural Comparison: OxMQ vs. BullMQ
 
-Because OxMQ directly executes BullMQ's 49 official Lua scripts and adheres to the identical Redis key schema, both engines provide 100% functional parity while leveraging the strengths of their respective host runtimes:
+Because OxMQ directly executes BullMQ's **64 unmodified upstream v6.7.16 Lua scripts** (plus 72 shared includes) alongside **12 isolated Apache 2.0 extension scripts**, both engines share identical core Redis semantics while leveraging the strengths of their respective host runtimes:
 
 | Capability | 🐂 **OxMQ** (Java 17+ / Java 21+) | 🐂 **BullMQ** (Node.js / TypeScript) |
 | :--- | :--- | :--- |
@@ -14,7 +14,7 @@ Because OxMQ directly executes BullMQ's 49 official Lua scripts and adheres to t
 | **Concurrency Model** | **Project Loom Virtual Threads** (Java 21+) / Platform Thread Pool (Java 17) | **Single-Threaded Event Loop** (with Worker Threads for sandboxing) |
 | **I/O Blocking Behavior** | Virtual threads unmount from carrier threads during blocking I/O | Non-blocking async/await promises |
 | **CPU-Intensive Tasks** | Multi-core JVM execution across all CPU cores natively | Requires spawning separate OS sandboxed worker processes |
-| **Redis Lua Scripts** | **Direct execution of 49 official BullMQ v5 Lua scripts** | **Official BullMQ v5 Lua scripts** |
+| **Redis Lua Scripts** | **64 unmodified BullMQ v6.7.16 scripts (+ 72 includes) + 12 Apache 2.0 extensions** | **Official BullMQ v6 scripts** |
 | **Redis Key Topology** | Standard `bull:<queue>:*` naming convention | Standard `bull:<queue>:*` naming convention |
 | **Wire Protocol Interop** | 100% compatible (can produce or consume across languages) | 100% compatible (can produce or consume across languages) |
 | **Job Lifecycle States** | WAITING, ACTIVE, DELAYED, WAITING_CHILDREN, COMPLETED, FAILED, PAUSED, STALLED | WAITING, ACTIVE, DELAYED, WAITING_CHILDREN, COMPLETED, FAILED, PAUSED, STALLED |

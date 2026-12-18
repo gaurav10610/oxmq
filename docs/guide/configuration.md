@@ -27,7 +27,7 @@ When using `oxmq-spring-boot-starter`, configure your broker settings under the 
 | `oxmq.default-job-options.remove-on-fail` | `boolean` | `false` | Whether to immediately purge failed job hashes from Redis upon terminal failure. |
 | `oxmq.default-job-options.remove-on-fail-count` | `Integer` | `null` | Max failed jobs retained in Redis sorted set for Dead-Letter auditing (e.g. `100`). |
 | `oxmq.default-job-options.remove-on-fail.count` | `Integer` | `null` | Nested object form: Max failed jobs retained in Redis sorted set. |
-| `oxmq.default-job-options.remove-on-fail.age-seconds` | `Long` | `null` | Max age in seconds of failed jobs retained in Redis before automatic eviction. |
+| `oxmq.default-job-options.remove-on-fail-age-seconds` | `Long` | `null` | Max age in seconds of failed jobs retained in Redis before automatic eviction. |
 
 ### Complete `application.yml` Example
 
@@ -45,12 +45,10 @@ oxmq:
   metrics-enabled: true
   max-len-events: 10000            # Bounds events stream in Redis
   default-job-options:             # Service-wide Redis memory retention policies
-    remove-on-complete:
-      count: 1000                  # Keep latest 1,000 completed jobs
-      age-seconds: 86400           # Purge completed jobs older than 24h
-    remove-on-fail:
-      count: 5000                  # Retain up to 5,000 failed jobs for debugging
-      age-seconds: 604800          # Purge failed jobs older than 7 days
+    remove-on-complete-count: 1000         # Keep latest 1,000 completed jobs
+    remove-on-complete-age-seconds: 86400  # Purge completed jobs older than 24h
+    remove-on-fail-count: 5000             # Retain up to 5,000 failed jobs for debugging
+    remove-on-fail-age-seconds: 604800     # Purge failed jobs older than 7 days
 
 # Spring Boot Actuator Observability
 management:
@@ -75,7 +73,7 @@ Annotate any Spring bean method to consume jobs 1-by-1 concurrently:
 | :--- | :--- | :--- | :--- |
 | `queue` | `String` | *(Required)* | Name of the Redis queue. Supports SpEL and property placeholders (e.g. `${app.queues.orders}`). |
 | `prefix` | `String` | `""` | Optional explicit namespace prefix override for cross-service queue consumption. |
-| `concurrency` | `int` | `20` | Number of concurrent jobs processed simultaneously on Virtual Threads. |
+| `concurrency` | `int` | `0` | Number of concurrent jobs processed simultaneously (`0` inherits `oxmq.default-concurrency`). |
 | `concurrencyString` | `String` | `""` | Dynamic concurrency resolved from configuration properties (e.g. `${app.concurrency.orders:20}`). |
 | `virtualThreads` | `boolean` | `true` | Whether to dispatch on Virtual Threads (Java 21+) or platform threads (Java 17). |
 | `lockDurationMs` | `long` | `30000` | Distributed lock TTL in milliseconds. Auto-extended by background watchdog heartbeat. |

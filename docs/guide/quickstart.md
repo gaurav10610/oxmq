@@ -134,6 +134,7 @@ import com.example.model.OrderInvoice;
 import io.oxmq.OxmqQueue;
 import io.oxmq.model.Job;
 import io.oxmq.model.JobOptions;
+import io.oxmq.model.KeepJobs;
 
 import java.time.Duration;
 

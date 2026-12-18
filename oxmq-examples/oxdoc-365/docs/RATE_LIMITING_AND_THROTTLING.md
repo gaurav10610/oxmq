@@ -99,7 +99,7 @@ Microsoft services emit specialized headers to communicate throttling state and 
 
 ## 3. The Multi-Plugin Interceptor Chain Architecture in OxDoc 365
 
-All rate limiting, backpressure, and circuit breaking logic in OxDoc 365 is decoupled from business logic and encapsulated within **native OxMQ plugins** configured in [`OxDocPluginConfiguration.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/config/OxDocPluginConfiguration.java):
+All rate limiting, backpressure, and circuit breaking logic in OxDoc 365 is decoupled from business logic and encapsulated within **native OxMQ plugins** configured in [`OxDocPluginConfiguration.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/config/OxDocPluginConfiguration.java):
 
 ```mermaid
 sequenceDiagram
@@ -322,7 +322,7 @@ flowchart TD
 ```
 
 ### 9.1 Memory Ceiling & Queue Backlog Protection
-While Tiers 1-3 govern external Graph API quota consumption, Tier 4 ([`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java)) governs internal cluster memory:
+While Tiers 1-3 govern external Graph API quota consumption, Tier 4 ([`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java)) governs internal cluster memory:
 * **Ceiling Target:** Strict $200.0\text{ MB}$ Redis memory limit.
 * **Dual Sensing:** Asynchronously polls Redis `used_memory` via Lettuce `INFO memory` and sums pending jobs across downstream extraction and categorization queues.
 * **Zero Data Loss Pacing:** Paces delta continuation requests by $2,500\text{ ms}$ via `delay(2500ms, skipAttempt=true)`, allowing downstream child workers to drain extraction backlogs without consuming job retry attempts.

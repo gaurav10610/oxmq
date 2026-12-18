@@ -147,7 +147,7 @@ flowchart TD
 ### Failure Mode 7: Webhook Auto-Save Notification Storms
 * **Root Cause:** A user actively types an Office 365 document with AutoSave enabled. Microsoft Graph emits 5-15 webhook pings per minute for the exact same document library.
 * **Mitigation Flow:**
-  In [`GraphWebhookController.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/web/GraphWebhookController.java):
+  In [`GraphWebhookController.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/web/GraphWebhookController.java):
   ```java
   JobOptions options = JobOptions.builder()
           .priority(1)
@@ -170,7 +170,7 @@ flowchart TD
 ### Failure Mode 8: Partial DAG Node Failure (`FlowProducer`)
 * **Root Cause:** A document's categorization succeeds, but extraction times out or encounters a corrupted download link.
 * **Mitigation Flow:**
-  In [`DriveDeltaSyncWorker.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java):
+  In [`DriveDeltaSyncWorker.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java):
   ```java
   FlowJob<DocumentProcessingPayload> childCat = FlowJob.of(
           OxDocQueueConstants.QUEUE_CONTENT_CATEGORIZATION,

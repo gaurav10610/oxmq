@@ -150,9 +150,9 @@ No distributed queue built on Redis (OxMQ, BullMQ, BullMQ Pro, Celery) natively 
 ### 2. The OxMQ Zero-Data-Loss Solution
 
 OxMQ provides native architectural primitives that enable applications to implement an **application-layer Strict Memory Ceiling with zero data loss**:
-1. **[`JobInterceptor`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java)** (`beforeProcess`, `onError`, `afterProcess`)
+1. **[`JobInterceptor`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java)** (`beforeProcess`, `onError`, `afterProcess`)
 2. **Atomic Delay Postponement:** `bullScripts.moveToDelayed(..., delayMs, skipAttempt: true)`
-3. **[`CheckpointStatePlugin`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/plugin/CheckpointStatePlugin.java)** for persistent cursor state
+3. **[`CheckpointStatePlugin`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/plugin/CheckpointStatePlugin.java)** for persistent cursor state
 
 <div class="oxmq-motion-wrapper">
   <video autoplay loop muted playsinline style="width: 100%; display: block;" poster="/assets/oxmq-backpressure.gif">

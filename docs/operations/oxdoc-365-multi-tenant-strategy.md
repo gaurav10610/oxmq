@@ -249,7 +249,7 @@ All tenant rate limiting, quota yielding, and circuit breaking are powered nativ
 
 ### 9.5 Strict 200 MB Memory Ceiling & Zero-Data-Loss Backpressure Gate
 * **Problem Addressed:** High-scale multi-tenant crawling across 25 document libraries rapidly generates tens of thousands of extraction tasks. Unchecked, Redis memory can grow into hundreds of megabytes. Relying on Redis-level `maxmemory` evictions causes catastrophic queue corruption and permanent job loss.
-* **Resolution:** Implemented [`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) and an OxMQ native [`JobInterceptor`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java) gate:
+* **Resolution:** Implemented [`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) and an OxMQ native [`JobInterceptor`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java) gate:
   - **Dual-Sensing Sensor:** Samples Redis `used_memory` via asynchronous `INFO memory` (cached for 1,000 ms) and sums downstream queue backlog.
   - **Hysteresis Thresholds:** Enters `PACING` at 85% ($170\text{ MB}$) / 35,000 jobs; recovers to `NORMAL` at 60% ($120\text{ MB}$) / 10,000 jobs.
   - **Zero Data Loss Pacing:** When `PACING`, delta continuation queries are postponed via `delay(2500ms, true)` without consuming retry attempts (`skipAttempt = true`). Checkpoint tokens remain safely committed in PostgreSQL and `CheckpointStatePlugin`.

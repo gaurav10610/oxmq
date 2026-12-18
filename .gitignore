@@ -50,4 +50,5 @@ downloads/
 **/downloads/
 release-artifacts/
 *.download
+dependency-reduced-pom.xml
 

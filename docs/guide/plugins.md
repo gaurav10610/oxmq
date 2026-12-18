@@ -168,7 +168,7 @@ When calling third-party SaaS APIs (such as Microsoft Graph, Salesforce, OpenAI,
 Without a sentinel, every worker thread across your cluster will continue attempting HTTP calls, resulting in cascading failures, blocked threads, and severe API bans.
 
 ### How It Works:
-1. When any worker encounters an HTTP 429/503 response, it throws [`RateLimitCooldownException`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/exception/RateLimitCooldownException.java).
+1. When any worker encounters an HTTP 429/503 response, it throws [`RateLimitCooldownException`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/exception/RateLimitCooldownException.java).
 2. The `RateLimitSentinelPlugin` intercepts the exception in `onError`:
    - It sets a distributed cooldown flag in Redis with a TTL matching `Retry-After`: `SET oxmq:sentinel:tenant:{tenantId} "1" EX {seconds}`.
    - It defers the failed job via `moveToDelayed` with `skipAttempt=true`, preserving all retry attempts.
@@ -434,7 +434,7 @@ flowchart LR
 
 ## 🛠️ Building Custom Interceptors
 
-You can implement the [`JobInterceptor`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java) interface to add cross-cutting concerns to your workers.
+You can implement the [`JobInterceptor`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/interceptor/JobInterceptor.java) interface to add cross-cutting concerns to your workers.
 
 ### Example: Distributed Tracing & MDC Propagation Interceptor
 

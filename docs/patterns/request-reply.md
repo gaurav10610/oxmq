@@ -47,7 +47,8 @@ public class ReportController {
         Job<ReportRequest> job = oxmqTemplate.send("report-generation", "compile-pdf", request);
 
         // 2. Await completion asynchronously via OxmqTemplate (30-second timeout)
-        return oxmqTemplate.waitUntilFinishedAsync("report-generation", job.getId(), Duration.ofSeconds(30))
+        return oxmqTemplate.waitUntilFinishedAsync("report-generation", job.getId())
+                .orTimeout(30, TimeUnit.SECONDS)
                 .thenApply(result -> ResponseEntity.ok((ReportResult) result))
                 .exceptionally(ex -> ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).build());
     }
@@ -122,7 +123,8 @@ Object result = queue.waitUntilFinished(jobId, events, Duration.ofSeconds(20));
 Or non-blocking:
 
 ```java
-CompletableFuture<Object> future = queue.waitUntilFinishedAsync(jobId, events, Duration.ofSeconds(20));
+CompletableFuture<Object> future = queue.waitUntilFinishedAsync(jobId, events)
+        .orTimeout(20, TimeUnit.SECONDS);
 future.thenAccept(output -> log.info("Job output: {}", output));
 ```
 
