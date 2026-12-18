@@ -15,21 +15,20 @@ public class OxmqOutboxRecord {
         FAILED
     }
 
-    private String id;
-    private String queueName;
-    private String jobName;
-    private String payloadJson;
-    private String optionsJson;
-    private String groupKey;
-    private Status status = Status.PENDING;
-    private int attempts = 0;
-    private Instant createdAt = Instant.now();
-    private Instant publishedAt;
-    private String lastError;
+    private volatile String id;
+    private volatile String queueName;
+    private volatile String jobName;
+    private volatile String payloadJson;
+    private volatile String optionsJson;
+    private volatile String groupKey;
+    private volatile Status status = Status.PENDING;
+    private volatile int attempts = 0;
+    private volatile Instant createdAt = Instant.now();
+    private volatile Instant publishedAt;
+    private volatile String lastError;
 
     public OxmqOutboxRecord() {
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-        this.id = new UUID(rng.nextLong(), rng.nextLong()).toString();
+        this.id = UUID.randomUUID().toString();
     }
 
     public OxmqOutboxRecord(String queueName, String jobName, String payloadJson, String optionsJson, String groupKey) {

@@ -29,6 +29,15 @@ import org.slf4j.LoggerFactory;
 public class DagScaleBenchmarkRunner {
 
     private static final String REDIS_URI = System.getProperty("redis.uri", "redis://localhost:6379");
+    private static final boolean ALLOW_FLUSH_DB = Boolean.getBoolean("oxmq.benchmark.allowFlushDb");
+
+    private static void flushIfAllowed(StatefulRedisConnection<String, String> connection) {
+        if (!ALLOW_FLUSH_DB) {
+            throw new IllegalStateException(
+                    "Refusing to run FLUSHDB on " + REDIS_URI + ". Pass -Doxmq.benchmark.allowFlushDb=true against a dedicated Redis instance.");
+        }
+        connection.sync().flushdb();
+    }
     private static final DecimalFormat NUM_FMT = new DecimalFormat("#,##0");
     private static final DecimalFormat DEC_FMT = new DecimalFormat("#,##0.00");
 
@@ -101,7 +110,7 @@ public class DagScaleBenchmarkRunner {
 
     private static void runWarmup(RedisClient redisClient, StatefulRedisConnection<String, String> connection) throws Exception {
         System.out.println("Executing JVM & Redis JIT Warmup...");
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         FlowProducer flowProducer = new FlowProducer(redisClient);
 
         FlowJob<Map<String, Object>> parent = FlowJob.of("warmup-parent", "warmup-parent-job", Map.of("step", "warmup"));
@@ -111,7 +120,7 @@ public class DagScaleBenchmarkRunner {
         }
 
         flowProducer.add(parent);
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(200);
         System.out.println("Warmup completed successfully.\n");
@@ -123,7 +132,7 @@ public class DagScaleBenchmarkRunner {
             int childCount,
             int concurrency
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(150);
 
@@ -203,7 +212,7 @@ public class DagScaleBenchmarkRunner {
                 NUM_FMT.format(totalNodes), enqueueDurationMs, enqueueThroughput, execDurationMs, resolutionThroughput,
                 redisMemDelta / 1024.0, (long) bytesPerNode, verified ? "✅ YES" : "❌ FAIL");
 
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         return new BenchmarkResult(
                 "Wide DAG (1 Parent + " + childCount + " Children)",
                 totalNodes,
@@ -226,7 +235,7 @@ public class DagScaleBenchmarkRunner {
             int leavesPerBranch,
             int concurrency
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(150);
 
@@ -327,7 +336,7 @@ public class DagScaleBenchmarkRunner {
                 NUM_FMT.format(totalNodes), enqueueDurationMs, enqueueThroughput, execDurationMs, resolutionThroughput,
                 redisMemDelta / 1024.0, (long) bytesPerNode, verified ? "✅ YES" : "❌ FAIL");
 
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         return new BenchmarkResult(
                 "Hierarchical DAG (1 Root -> " + branchCount + " Branches -> " + (branchCount * leavesPerBranch) + " Leaves)",
                 totalNodes,
@@ -349,7 +358,7 @@ public class DagScaleBenchmarkRunner {
             int totalJobs,
             int concurrency
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(150);
 
@@ -409,7 +418,7 @@ public class DagScaleBenchmarkRunner {
                 NUM_FMT.format(totalJobs), enqueueDurationMs, enqueueThroughput, execDurationMs, resolutionThroughput,
                 redisMemDelta / 1024.0, (long) bytesPerNode, verified ? "✅ YES" : "❌ FAIL");
 
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         return new BenchmarkResult(
                 "Flat Queue Concurrency (" + concurrency + " Virtual Threads)",
                 totalJobs,
@@ -431,7 +440,7 @@ public class DagScaleBenchmarkRunner {
             int totalJobs,
             int batchSize
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(150);
 
@@ -495,7 +504,7 @@ public class DagScaleBenchmarkRunner {
                 NUM_FMT.format(totalJobs), enqueueDurationMs, enqueueThroughput, batchesProcessed.get(), execDurationMs, resolutionThroughput,
                 redisMemDelta / 1024.0, (long) bytesPerNode, verified ? "✅ YES" : "❌ FAIL");
 
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         return new BenchmarkResult(
                 "Batch Dequeue (batchSize=" + batchSize + ")",
                 totalJobs,

@@ -111,12 +111,10 @@ oxmq:
   metrics-enabled: true             # Expose Micrometer meters
   max-len-events: 10000            # Bounds events stream key via approximate trimming
   default-job-options:             # Service-wide Redis memory retention policies
-    remove-on-complete:
-      count: 1000                  # Keep latest 1,000 completed jobs
-      age-seconds: 86400           # Evict completed jobs older than 24h
-    remove-on-fail:
-      count: 5000                  # Keep last 5,000 failed jobs for debugging
-      age-seconds: 604800          # Evict failed jobs older than 7 days
+    remove-on-complete-count: 1000         # Keep latest 1,000 completed jobs
+    remove-on-complete-age-seconds: 86400  # Evict completed jobs older than 24h
+    remove-on-fail-count: 5000             # Keep last 5,000 failed jobs for debugging
+    remove-on-fail-age-seconds: 604800     # Evict failed jobs older than 7 days
 
 app:
   queues:
@@ -204,7 +202,8 @@ public class OrderService {
         Object syncResult = oxmqTemplate.waitUntilFinished("orders-queue", job.getId(), Duration.ofSeconds(10));
 
         // Asynchronous Request-Reply: CompletableFuture non-blocking waiting
-        CompletableFuture<Object> asyncResult = oxmqTemplate.waitUntilFinishedAsync("orders-queue", job.getId(), Duration.ofSeconds(30));
+        CompletableFuture<Object> asyncResult = oxmqTemplate.waitUntilFinishedAsync("orders-queue", job.getId())
+                .orTimeout(30, TimeUnit.SECONDS);
 
         // Queue lifecycle management
         oxmqTemplate.pause("orders-queue");
@@ -361,10 +360,14 @@ OxMQ exposes real-time queue health and metrics through Spring Boot Actuator.
 
 ### Micrometer Metrics (`/actuator/metrics`)
 
-- `oxmq.jobs.processed`: Counter of successfully completed jobs.
-- `oxmq.jobs.failed`: Counter of failed jobs.
-- `oxmq.jobs.duration`: Timer recording execution duration per queue.
-- `oxmq.queue.size`: Gauge measuring waiting jobs.
+- `oxmq.jobs.enqueued`: Counter of enqueued jobs.
+- `oxmq.jobs.completed`: Counter of successfully completed jobs.
+- `oxmq.jobs.failed`: Counter of failed jobs (tagged with `error`).
+- `oxmq.jobs.retried`: Counter of scheduled retries.
+- `oxmq.jobs.stalled`: Counter of stalled jobs recovered.
+- `oxmq.job.duration`: Histogram timer recording execution duration per queue.
+- `oxmq.job.wait_time`: Histogram timer recording queue wait time before execution.
+- `oxmq.jobs.active`, `oxmq.jobs.waiting`, `oxmq.jobs.delayed`: Gauges measuring current queue depths.
 - `oxmq.plugin.ratelimiter.yields`: Counter of jobs deferred by token bucket exhaustion.
 - `oxmq.plugin.sentinel.delays`: Counter of jobs deferred by upstream HTTP 429 sentinel locks.
 - `oxmq.plugin.governor.yields`: Counter of low-priority jobs yielded to protect high-priority headroom.

@@ -117,13 +117,15 @@ public class RateLimitSentinelPlugin implements JobInterceptor {
             return ErrorDecision.bubbleUp();
         }
 
-        if (groupKey == null || groupKey.isBlank() || "all".equalsIgnoreCase(groupKey)) {
-            return ErrorDecision.bubbleUp();
-        }
-
         if (error instanceof RateLimitCooldownException rce) {
-            Duration cooldown = rce.getCooldownDuration();
-            String explicitKey = rce.getGroupKey() != null ? rce.getGroupKey() : groupKey;
+            String explicitKey = rce.getGroupKey() != null && !rce.getGroupKey().isBlank() ? rce.getGroupKey() : groupKey;
+            if (explicitKey == null || explicitKey.isBlank() || "all".equalsIgnoreCase(explicitKey)) {
+                return ErrorDecision.bubbleUp();
+            }
+            if (!rateLimitErrorMatcher.test(error)) {
+                return ErrorDecision.bubbleUp();
+            }
+            Duration cooldown = rce.getCooldownDuration() != null ? rce.getCooldownDuration() : Duration.ofSeconds(3);
             triggerCooldown(explicitKey, cooldown);
             throttleCounters.computeIfAbsent(explicitKey, k -> new AtomicLong(0)).incrementAndGet();
             if (meterRegistry != null) {
@@ -137,6 +139,10 @@ public class RateLimitSentinelPlugin implements JobInterceptor {
             }
             log.warn("RateLimitSentinel triggered cooldown on group [{}] for {} ms", explicitKey, cooldown.toMillis());
             return ErrorDecision.cooldown(cooldown, explicitKey);
+        }
+
+        if (groupKey == null || groupKey.isBlank() || "all".equalsIgnoreCase(groupKey)) {
+            return ErrorDecision.bubbleUp();
         }
 
         if (rateLimitErrorMatcher.test(error)) {
@@ -162,6 +168,10 @@ public class RateLimitSentinelPlugin implements JobInterceptor {
     public void triggerCooldown(String groupKey, Duration duration) {
         if (groupKey == null || groupKey.isBlank()) return;
         long durationMs = duration != null ? duration.toMillis() : 3000;
+        if (durationMs <= 0) {
+            clearCooldown(groupKey);
+            return;
+        }
         long expiryTime = System.currentTimeMillis() + durationMs;
         localCooldownExpiry.put(groupKey, expiryTime);
         negativeCheckCache.remove(groupKey);

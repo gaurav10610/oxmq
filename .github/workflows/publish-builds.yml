@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-and-verify:
-    name: Test & Verify (Java ${{ matrix.java-version }} + Redis 7)
+  verify-lua-and-test:
+    name: Verify Lua & Test (Java ${{ matrix.java-version }} + Redis 7)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,30 +32,27 @@ jobs:
           --health-retries 5
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
+      - name: Verify upstream BullMQ Lua integrity
+        run: ./scripts/sync-bullmq-lua.sh --verify
       - name: Set up JDK ${{ matrix.java-version }}
         uses: actions/setup-java@v4
         with:
           java-version: ${{ matrix.java-version }}
           distribution: 'temurin'
           cache: 'maven'
-
       - name: Run Full Test Suite
-        run: mvn clean test -B
+        run: mvn test -B
         env:
           OXMQ_REDIS_URI: redis://localhost:6379
 
   package-and-publish:
     name: Package & Publish Builds
-    needs: test-and-verify
+    needs: verify-lua-and-test
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up JDK 21 with GitHub Packages Registry
         uses: actions/setup-java@v4
         with:
@@ -65,12 +62,11 @@ jobs:
           cache: 'maven'
 
       - name: Build and Package JARs
-        run: mvn clean package -DskipTests -B
+        run: mvn package -DskipTests -B
 
       - name: Prepare Release Artifacts
         run: |
           mkdir -p release-artifacts
-          # Only include essential packages (oxmq-core and oxmq-spring-boot-starter)
           cp oxmq-core/target/oxmq-core-*.jar release-artifacts/
           cp oxmq-spring-boot-starter/target/oxmq-spring-boot-starter-*.jar release-artifacts/
           rm -f release-artifacts/*-sources.jar release-artifacts/*-javadoc.jar release-artifacts/*.original
@@ -83,53 +79,18 @@ jobs:
           path: release-artifacts/*
           retention-days: 30
 
-      - name: Publish Maven Packages to GitHub Packages
-        run: |
-          mvn deploy -DskipTests -B || echo "::warning::Package version already published to GitHub Packages. Skipping duplicate deploy."
+      - name: Publish Core & Starter to GitHub Packages
+        run: mvn deploy -pl oxmq-core,oxmq-spring-boot-starter -DskipTests -B
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Purge Unnecessary Legacy Packages from GitHub Packages
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for pkg in "io.oxmq.oxmq-benchmarks" "io.oxmq.oxmq-examples"; do
-            echo "Checking status of $pkg in registry..."
-            res=$(curl -s -w "\n%{http_code}" \
-              -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/user/packages/maven/$pkg")
-            http_code=$(echo "$res" | tail -n1)
-            echo "Package $pkg status: $http_code"
-            if [ "$http_code" = "200" ]; then
-              echo "Attempting to purge package $pkg..."
-              del_res=$(curl -s -w "\n%{http_code}" -X DELETE \
-                -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-                -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/user/packages/maven/$pkg")
-              del_code=$(echo "$del_res" | tail -n1)
-              del_body=$(echo "$del_res" | sed '$d')
-              echo "Purge result for $pkg: $del_code - $del_body"
-            fi
-          done
-
-      - name: Update GitHub Release Assets
-        if: always()
+      - name: Update Matching GitHub Release Assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LATEST_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')
-          if [ -n "$LATEST_TAG" ]; then
-            echo "Latest release identified as: $LATEST_TAG"
-            if [ -d release-artifacts ] && compgen -G "release-artifacts/*.jar" > /dev/null; then
-              echo "Uploading essential release assets to $LATEST_TAG:"
-              ls -lh release-artifacts/
-              gh release upload "$LATEST_TAG" release-artifacts/*.jar --clobber
-              echo "Release $LATEST_TAG assets successfully updated."
-            else
-              echo "No release JAR artifacts found in release-artifacts/. Skipping release asset upload."
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" release-artifacts/*.jar --clobber
             fi
-          else
-            echo "No existing release found. Skipping release asset upload."
           fi

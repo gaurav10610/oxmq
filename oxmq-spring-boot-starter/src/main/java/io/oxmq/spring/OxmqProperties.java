@@ -65,6 +65,11 @@ public class OxmqProperties {
      */
     private Tracing tracing = new Tracing();
 
+    /**
+     * Transactional outbox configuration (active when {@code @EnableOxmqOutbox} is present).
+     */
+    private Outbox outbox = new Outbox();
+
     public boolean isClusterHashTags() {
         return clusterHashTags;
     }
@@ -166,16 +171,59 @@ public class OxmqProperties {
         private String uri = "redis://localhost:6379";
         private String host;
         private int port = 6379;
+        private String username;
         private String password;
+        private int database = 0;
+        private boolean ssl = false;
+        private java.time.Duration timeout = java.time.Duration.ofSeconds(10);
 
         public String getUri() {
             if (host != null && !host.isBlank()) {
+                String scheme = ssl ? "rediss://" : "redis://";
+                String auth = "";
                 if (password != null && !password.isBlank()) {
-                    return "redis://:" + password + "@" + host + ":" + port;
+                    String encodedPass = java.net.URLEncoder.encode(password, java.nio.charset.StandardCharsets.UTF_8);
+                    String encodedUser = (username != null && !username.isBlank())
+                            ? java.net.URLEncoder.encode(username, java.nio.charset.StandardCharsets.UTF_8)
+                            : "";
+                    auth = encodedUser + ":" + encodedPass + "@";
                 }
-                return "redis://" + host + ":" + port;
+                String dbPath = database > 0 ? "/" + database : "";
+                return scheme + auth + host + ":" + port + dbPath;
             }
             return uri;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public int getDatabase() {
+            return database;
+        }
+
+        public void setDatabase(int database) {
+            this.database = database;
+        }
+
+        public boolean isSsl() {
+            return ssl;
+        }
+
+        public void setSsl(boolean ssl) {
+            this.ssl = ssl;
+        }
+
+        public java.time.Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(java.time.Duration timeout) {
+            this.timeout = timeout;
         }
 
         public void setUri(String uri) {
@@ -272,14 +320,14 @@ public class OxmqProperties {
             if (Boolean.TRUE.equals(removeOnComplete)) {
                 b.removeOnComplete(true);
             } else if (removeOnCompleteCount != null || removeOnCompleteAgeSeconds != null) {
-                int count = removeOnCompleteCount != null ? removeOnCompleteCount : 0;
+                int count = removeOnCompleteCount != null ? removeOnCompleteCount : -1;
                 long age = removeOnCompleteAgeSeconds != null ? removeOnCompleteAgeSeconds : 0;
                 b.removeOnComplete(io.oxmq.model.KeepJobs.of(count, java.time.Duration.ofSeconds(age)));
             }
             if (Boolean.TRUE.equals(removeOnFail)) {
                 b.removeOnFail(true);
             } else if (removeOnFailCount != null || removeOnFailAgeSeconds != null) {
-                int count = removeOnFailCount != null ? removeOnFailCount : 0;
+                int count = removeOnFailCount != null ? removeOnFailCount : -1;
                 long age = removeOnFailAgeSeconds != null ? removeOnFailAgeSeconds : 0;
                 b.removeOnFail(io.oxmq.model.KeepJobs.of(count, java.time.Duration.ofSeconds(age)));
             }
@@ -293,6 +341,53 @@ public class OxmqProperties {
 
     public void setTracing(Tracing tracing) {
         this.tracing = tracing;
+    }
+
+    public Outbox getOutbox() {
+        return outbox;
+    }
+
+    public void setOutbox(Outbox outbox) {
+        this.outbox = outbox;
+    }
+
+    public static class Outbox {
+        private boolean enabled = true;
+        private int batchSize = 50;
+        private long pollIntervalMs = 100;
+        private java.time.Duration purgeRetention = java.time.Duration.ofDays(1);
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
+        }
+
+        public long getPollIntervalMs() {
+            return pollIntervalMs;
+        }
+
+        public void setPollIntervalMs(long pollIntervalMs) {
+            this.pollIntervalMs = pollIntervalMs;
+        }
+
+        public java.time.Duration getPurgeRetention() {
+            return purgeRetention;
+        }
+
+        public void setPurgeRetention(java.time.Duration purgeRetention) {
+            this.purgeRetention = purgeRetention;
+        }
     }
 
     public static class Tracing {

@@ -22,6 +22,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+import org.springframework.beans.factory.DisposableBean;
+
 /**
  * Spring Template for high-level, thread-safe, and idiomatic OxMQ distributed job operations.
  *
@@ -29,7 +31,7 @@ import java.util.concurrent.ConcurrentMap;
  * {@code RabbitTemplate}, and {@code RedisTemplate}). Reuses queue instances and Redis connections
  * efficiently across the application.
  */
-public class OxmqTemplate {
+public class OxmqTemplate implements DisposableBean {
 
     private final RedisClient redisClient;
     private final RedisConnectionManager connectionManager;
@@ -291,8 +293,10 @@ public class OxmqTemplate {
      * Completely wipes out all state and Redis keys for a queue.
      */
     public void obliterate(String queueName) {
+        String normalizedPrefix = defaultPrefix != null ? defaultPrefix : "bull";
         getQueue(queueName).obliterate();
-        queueCache.keySet().removeIf(k -> k.queueName().equals(queueName));
+        QueueCacheKey target = null;
+        queueCache.keySet().removeIf(k -> k.prefix().equals(normalizedPrefix) && k.queueName().equals(queueName));
     }
 
     /**
@@ -321,12 +325,22 @@ public class OxmqTemplate {
      */
     @SuppressWarnings("unchecked")
     public <T> Job<T> sendGroup(String queueName, String jobName, String groupId, T payload, JobOptions options) {
-        JobOptions effectiveOpts = options != null ? options : JobOptions.defaults();
+        JobOptions effectiveOpts = options != null ? copyJobOptionsForGroup(options) : JobOptions.defaults();
         if (groupId != null && !groupId.isBlank()) {
             effectiveOpts.group(groupId);
         }
         Class<T> clazz = payload != null ? (Class<T>) payload.getClass() : (Class<T>) Object.class;
         return getQueue(queueName, clazz).add(jobName, payload, effectiveOpts);
+    }
+
+    private JobOptions copyJobOptionsForGroup(JobOptions src) {
+        if (serializer instanceof io.oxmq.serializer.JacksonJobSerializer jackson) {
+            try {
+                return jackson.getObjectMapper().convertValue(src, JobOptions.class);
+            } catch (Exception ignored) {}
+        }
+        String json = serializer.serialize(src);
+        return serializer.deserialize(json, JobOptions.class);
     }
 
     /**
@@ -733,11 +747,12 @@ public class OxmqTemplate {
         }
 
         public <T> CompletableFuture<Job<T>> sendAsync(String queueName, String jobName, T payload, JobOptions options) {
-            return CompletableFuture.supplyAsync(() -> send(queueName, jobName, payload, options));
+            Class<T> clazz = payload != null ? (Class<T>) payload.getClass() : (Class<T>) Object.class;
+            return getQueue(queueName, clazz).addAsync(jobName, payload, options);
         }
 
         public <T> CompletableFuture<Job<T>> sendAsync(String queueName, T payload) {
-            return CompletableFuture.supplyAsync(() -> send(queueName, payload));
+            return sendAsync(queueName, "default", payload, JobOptions.defaults());
         }
 
         public <T> Job<T> add(String queueName, T data) {
@@ -767,5 +782,15 @@ public class OxmqTemplate {
         public String getTargetPrefix() {
             return targetPrefix;
         }
+    }
+
+    @Override
+    public void destroy() {
+        for (OxmqQueue<?> queue : queueCache.values()) {
+            try {
+                queue.close();
+            } catch (Exception ignored) {}
+        }
+        queueCache.clear();
     }
 }

@@ -112,7 +112,7 @@ public class FlowProducer implements Closeable {
      */
     public String add(FlowJob<?> root) {
         Objects.requireNonNull(root, "Root flow job must not be null");
-        return addNode(root, null, null);
+        return addNode(root, null, null, false);
     }
 
     /**
@@ -132,7 +132,9 @@ public class FlowProducer implements Closeable {
         return parentIds;
     }
 
-    private String addNode(FlowJob<?> node, String parentKey, Map<String, Object> parentObj) {
+    private record QueueCacheKey(String prefix, String queueName) {}
+
+    private String addNode(FlowJob<?> node, String parentKey, Map<String, Object> parentObj, boolean deferParentRelease) {
         String queueName = node.getQueueName();
         String nodePrefix = node.getPrefix() != null && !node.getPrefix().isBlank() ? node.getPrefix() : defaultPrefix;
         QueueKeys queueKeys = (clusterTag != null && !clusterTag.isBlank())
@@ -171,7 +173,8 @@ public class FlowProducer implements Closeable {
                     serializedData,
                     optsMap,
                     now,
-                    opts.getDelayMs()
+                    opts.getDelayMs(),
+                    deferParentRelease
                 );
             } else if (opts != null && opts.getPriority() > 0) {
                 jobId = bullScripts.addPrioritizedJob(
@@ -182,7 +185,8 @@ public class FlowProducer implements Closeable {
                     serializedData,
                     optsMap,
                     now,
-                    opts.getPriority()
+                    opts.getPriority(),
+                    deferParentRelease
                 );
             } else {
                 jobId = bullScripts.addStandardJob(
@@ -192,7 +196,8 @@ public class FlowProducer implements Closeable {
                     node.getName(),
                     serializedData,
                     optsMap,
-                    now
+                    now,
+                    deferParentRelease
                 );
             }
             log.debug("Enqueued flow leaf job {} [id: {}] with parent: {}", node.getName(), jobId, parentKey);
@@ -211,7 +216,8 @@ public class FlowProducer implements Closeable {
                 node.getName(),
                 serializedData,
                 optsMap,
-                now
+                now,
+                deferParentRelease
             );
 
             log.debug("Created flow parent job {} [id: {}] waiting for {} children",
@@ -228,13 +234,14 @@ public class FlowProducer implements Closeable {
                 if (node.getOpts().isRemoveDependencyOnFailure()) childParentObj.put("rdof", true);
             }
 
-            // Recursively add all children (pipelining leaf tasks for high-speed DAG ingestion)
+            // Defer parent release while adding all children (BullMQ v6.7+) so already-completed
+            // or ultra-fast early children never prematurely release the parent before siblings attach.
             java.util.List<FlowJob<?>> leafChildren = new java.util.ArrayList<>();
             for (FlowJob<?> child : node.getChildren()) {
                 if (child.getChildren().isEmpty()) {
                     leafChildren.add(child);
                 } else {
-                    addNode(child, nodeParentKey, childParentObj);
+                    addNode(child, nodeParentKey, childParentObj, true);
                 }
             }
 
@@ -242,25 +249,34 @@ public class FlowProducer implements Closeable {
                 addLeafChildrenPipelined(leafChildren, nodeParentKey, childParentObj);
             }
 
+            // All children are now attached — release this parent if zero pending deps remain.
+            bullScripts.releaseParentIfNoPendingDependencies(
+                connectionManager.getBinaryConnection(),
+                nodeParentKey,
+                queueKeys.toKey(""),
+                parentId,
+                System.currentTimeMillis()
+            );
+
             return parentId;
         }
     }
 
     private void addLeafChildrenPipelined(java.util.List<FlowJob<?>> leaves, String parentKey, Map<String, Object> parentObj) {
         if (leaves.size() == 1) {
-            addNode(leaves.get(0), parentKey, parentObj);
+            addNode(leaves.get(0), parentKey, parentObj, true);
             return;
         }
 
         long now = System.currentTimeMillis();
         java.util.List<java.util.concurrent.CompletableFuture<String>> futures = new java.util.ArrayList<>(leaves.size());
         io.lettuce.core.api.StatefulRedisConnection<String, byte[]> conn = connectionManager.getBinaryConnection();
-        Map<String, QueueKeys> localKeysCache = new HashMap<>();
+        Map<QueueCacheKey, QueueKeys> localKeysCache = new HashMap<>();
 
         for (FlowJob<?> leaf : leaves) {
             String queueName = leaf.getQueueName();
             String nodePrefix = leaf.getPrefix() != null && !leaf.getPrefix().isBlank() ? leaf.getPrefix() : defaultPrefix;
-            String cacheKey = (nodePrefix != null ? nodePrefix : "") + ":" + queueName;
+            QueueCacheKey cacheKey = new QueueCacheKey(nodePrefix != null ? nodePrefix : "", queueName);
             QueueKeys queueKeys = localKeysCache.computeIfAbsent(cacheKey, k ->
                     (clusterTag != null && !clusterTag.isBlank())
                             ? QueueKeys.forClusterFlow(clusterTag, nodePrefix, queueName)
@@ -287,11 +303,11 @@ public class FlowProducer implements Closeable {
 
             JobOptions opts = leaf.getOpts();
             if (opts != null && opts.getDelayMs() > 0) {
-                futures.add(bullScripts.addDelayedJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now, opts.getDelayMs()));
+                futures.add(bullScripts.addDelayedJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now, opts.getDelayMs(), true));
             } else if (opts != null && opts.getPriority() > 0) {
-                futures.add(bullScripts.addPrioritizedJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now, opts.getPriority()));
+                futures.add(bullScripts.addPrioritizedJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now, opts.getPriority(), true));
             } else {
-                futures.add(bullScripts.addStandardJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now));
+                futures.add(bullScripts.addStandardJobAsync(conn, queueKeys, customJobId, leaf.getName(), serializedData, optsMap, now, true));
             }
         }
 
@@ -332,6 +348,11 @@ public class FlowProducer implements Closeable {
                 ? QueueKeys.forClusterFlow(clusterTag, defaultPrefix, queueName)
                 : new QueueKeys(defaultPrefix, queueName);
 
+        return getFlowByKeys(queueKeys, jobId, maxDepth);
+    }
+
+    private io.oxmq.model.JobNode getFlowByKeys(QueueKeys queueKeys, String jobId, int maxDepth) {
+        String queueName = queueKeys.getQueueName();
         String jobKey = queueKeys.toJobKey(jobId);
         var sync = connectionManager.getCommandConnection().sync();
         Map<String, String> fields = sync.hgetall(jobKey);
@@ -472,11 +493,9 @@ public class FlowProducer implements Closeable {
         if (unsuccessful != null) childKeys.addAll(unsuccessful);
 
         for (String childKey : childKeys) {
-            String[] tokens = childKey.split(":");
-            if (tokens.length >= 2) {
-                String childJobId = tokens[tokens.length - 1];
-                String childQueue = tokens[tokens.length - 2].replace("{", "").replace("}", "");
-                io.oxmq.model.JobNode childNode = getFlow(childQueue, childJobId, maxDepth - 1);
+            QueueKeysAndJobId parsed = parseChildKey(childKey, queueKeys.getPrefix());
+            if (parsed != null) {
+                io.oxmq.model.JobNode childNode = getFlowByKeys(parsed.queueKeys(), parsed.jobId(), maxDepth - 1);
                 if (childNode != null) {
                     jobNode.addChild(childNode);
                 }
@@ -484,6 +503,62 @@ public class FlowProducer implements Closeable {
         }
 
         return jobNode;
+    }
+
+    private record QueueKeysAndJobId(QueueKeys queueKeys, String jobId) {}
+
+    private QueueKeysAndJobId parseChildKey(String childKey, String parentPrefix) {
+        if (childKey == null || childKey.isBlank()) {
+            return null;
+        }
+        // Handle cluster hash-tagged keys:
+        //   "{prefix:queue}:jobId"  or  "{tag}:prefix:queue:jobId"
+        if (childKey.startsWith("{")) {
+            int closeBrace = childKey.indexOf('}');
+            if (closeBrace > 1 && closeBrace + 1 < childKey.length() && childKey.charAt(closeBrace + 1) == ':') {
+                String tagContent = childKey.substring(1, closeBrace);
+                String rest = childKey.substring(closeBrace + 2);
+                int tagColon = tagContent.lastIndexOf(':');
+                if (tagColon > 0) {
+                    // Format: {prefix:queue}:jobId (jobId may contain colons!)
+                    String pfx = tagContent.substring(0, tagColon);
+                    String qName = tagContent.substring(tagColon + 1);
+                    return new QueueKeysAndJobId(QueueKeys.clusterTagged(pfx, qName), rest);
+                }
+                // Format: {tag}:prefix:queue:jobId
+                int firstColon = rest.indexOf(':');
+                if (firstColon > 0) {
+                    int secondColon = rest.indexOf(':', firstColon + 1);
+                    if (secondColon > firstColon) {
+                        String pfx = rest.substring(0, firstColon);
+                        String qName = rest.substring(firstColon + 1, secondColon);
+                        String cJobId = rest.substring(secondColon + 1);
+                        return new QueueKeysAndJobId(QueueKeys.forClusterFlow(tagContent, pfx, qName), cJobId);
+                    }
+                }
+            }
+        }
+        // Handle non-tagged keys: "<prefix>:<queue>:<jobId>" (jobId may contain colons like repeat:sched:123)
+        if (parentPrefix != null && childKey.startsWith(parentPrefix + ":")) {
+            String afterPrefix = childKey.substring(parentPrefix.length() + 1);
+            int qColon = afterPrefix.indexOf(':');
+            if (qColon > 0) {
+                String qName = afterPrefix.substring(0, qColon);
+                String cJobId = afterPrefix.substring(qColon + 1);
+                return new QueueKeysAndJobId(new QueueKeys(parentPrefix, qName), cJobId);
+            }
+        }
+        int firstColon = childKey.indexOf(':');
+        if (firstColon > 0) {
+            int secondColon = childKey.indexOf(':', firstColon + 1);
+            if (secondColon > firstColon) {
+                String pfx = childKey.substring(0, firstColon);
+                String qName = childKey.substring(firstColon + 1, secondColon);
+                String cJobId = childKey.substring(secondColon + 1);
+                return new QueueKeysAndJobId(new QueueKeys(pfx, qName), cJobId);
+            }
+        }
+        return null;
     }
 
     @Override

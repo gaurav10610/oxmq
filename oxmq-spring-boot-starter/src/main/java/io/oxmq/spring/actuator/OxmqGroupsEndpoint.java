@@ -108,7 +108,7 @@ public class OxmqGroupsEndpoint {
         response.put("action", action);
         response.put("groupId", groupId);
 
-        switch (action.toLowerCase()) {
+        switch (action.toLowerCase(java.util.Locale.ROOT)) {
             case "pause" -> {
                 if (groupId == null || groupId.isBlank()) {
                     return Map.of("error", "Property 'groupId' is required for action 'pause'");
@@ -139,7 +139,8 @@ public class OxmqGroupsEndpoint {
                     return Map.of("error", "Property 'groupId' is required for action 'setRateLimit'");
                 }
                 long ms = (durationMs != null && durationMs > 0) ? durationMs : 1000;
-                int max = (maxJobs != null && maxJobs > 0) ? maxJobs : 1;
+                // Omitted maxJobs means immediate cooldown (0); positive maxJobs enforces a windowed quota rule
+                int max = (maxJobs != null && maxJobs > 0) ? maxJobs : 0;
                 boolean limited = oxmqTemplate.setGroupRateLimit(queue, groupId, max, Duration.ofMillis(ms));
                 response.put("success", limited);
                 response.put("durationMs", ms);

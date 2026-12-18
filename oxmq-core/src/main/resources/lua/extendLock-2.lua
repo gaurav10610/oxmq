@@ -1,11 +1,14 @@
 --[[
   Extend lock and removes the job from the stalled set.
+
   Input:
     KEYS[1] 'lock',
     KEYS[2] 'stalled'
+
     ARGV[1]  token
     ARGV[2]  lock duration in milliseconds
     ARGV[3]  jobid
+
   Output:
     "1" if lock extended successfully.
 ]]

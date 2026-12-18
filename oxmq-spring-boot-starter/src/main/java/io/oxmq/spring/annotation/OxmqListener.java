@@ -28,9 +28,10 @@ public @interface OxmqListener {
     String queue();
 
     /**
-     * Max concurrent jobs to process. Defaults to 20.
+     * Max concurrent jobs to process. Defaults to {@code 0}, meaning inherit
+     * {@code oxmq.default-concurrency} (which itself defaults to {@code 20}).
      */
-    int concurrency() default 20;
+    int concurrency() default 0;
 
     /**
      * Property placeholder for concurrency, e.g. {@code "${app.concurrency:20}"}.

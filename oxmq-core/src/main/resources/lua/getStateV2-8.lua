@@ -1,5 +1,6 @@
 --[[
   Get a job state
+
   Input: 
     KEYS[1] 'completed' key,
     KEYS[2] 'failed' key
@@ -9,6 +10,7 @@
     KEYS[6] 'paused' key
     KEYS[7] 'waiting-children' key
     KEYS[8] 'prioritized' key
+
     ARGV[1] job id
   Output:
     'completed'
@@ -20,28 +22,37 @@
     'unknown'
 ]]
 local rcall = redis.call
+
 if rcall("ZSCORE", KEYS[1], ARGV[1]) then
   return "completed"
 end
+
 if rcall("ZSCORE", KEYS[2], ARGV[1]) then
   return "failed"
 end
+
 if rcall("ZSCORE", KEYS[3], ARGV[1]) then
   return "delayed"
 end
+
 if rcall("ZSCORE", KEYS[8], ARGV[1]) then
   return "prioritized"
 end
+
 if rcall("LPOS", KEYS[4] , ARGV[1]) then
   return "active"
 end
+
 if rcall("LPOS", KEYS[5] , ARGV[1]) then
   return "waiting"
 end
+
 if rcall("LPOS", KEYS[6] , ARGV[1]) then
   return "waiting"
 end
+
 if rcall("ZSCORE", KEYS[7] , ARGV[1]) then
   return "waiting-children"
 end
+
 return "unknown"

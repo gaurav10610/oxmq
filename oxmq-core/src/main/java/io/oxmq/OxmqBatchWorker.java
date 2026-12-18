@@ -69,6 +69,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
     private final ExtensionScripts extensionScripts;
     private final JobSerializer serializer;
     private final OxmqMetrics metrics;
+    private final List<io.oxmq.interceptor.JobInterceptor> interceptors;
 
     private final Semaphore concurrencySemaphore;
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -79,7 +80,6 @@ public class OxmqBatchWorker<T> implements Worker<T> {
     private Thread pollerThread;
     private LockExtender lockExtender;
     private io.oxmq.watchdog.StalledJobSentinel stalledJobSentinel;
-    private io.lettuce.core.pubsub.StatefulRedisPubSubConnection<String, String> controlPubSubConn;
     private io.lettuce.core.pubsub.RedisPubSubListener<String, String> controlListener;
     private final io.oxmq.model.JobContext batchWorkerJobContext;
 
@@ -203,6 +203,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         this.groupConcurrency = Math.max(0, builder.groupConcurrency);
         this.serializer = builder.serializer != null ? builder.serializer : new JacksonJobSerializer();
         this.metrics = builder.metrics != null ? builder.metrics : new OxmqMetrics();
+        this.interceptors = builder.interceptors != null ? new CopyOnWriteArrayList<>(builder.interceptors) : new CopyOnWriteArrayList<>();
 
         this.batchWorkerJobContext = new io.oxmq.model.JobContext() {
             @Override
@@ -298,9 +299,12 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                         childOptsMap.put("parent", childParentObj);
 
                         String childQueueName = child.getQueueName() != null ? child.getQueueName() : queueName;
-                        io.oxmq.client.QueueKeys childKeys = childQueueName.equals(queueName)
+                        String childPrefix = child.getPrefix() != null && !child.getPrefix().isBlank()
+                                ? child.getPrefix()
+                                : queueKeys.getPrefix();
+                        io.oxmq.client.QueueKeys childKeys = (childQueueName.equals(queueName) && childPrefix.equals(queueKeys.getPrefix()))
                                 ? queueKeys
-                                : new io.oxmq.client.QueueKeys(queueKeys.getPrefix(), childQueueName);
+                                : new io.oxmq.client.QueueKeys(childPrefix, childQueueName);
                         String childData = serializer.serialize(child.getData());
                         long nowTs = System.currentTimeMillis();
                         String customJobId = childOpts.getJobId() != null ? childOpts.getJobId() : "";
@@ -316,6 +320,9 @@ public class OxmqBatchWorker<T> implements Worker<T> {
 
                     int moveRes = bullScripts.moveToWaitingChildren(binConn, queueKeys, jobId, workerId, "", System.currentTimeMillis());
                     log.debug("Batch worker moved parent job {} to waiting-children: result code {}", jobId, moveRes);
+                    if (moveRes < 0) {
+                        throw new IllegalStateException("moveToWaitingChildren failed for job " + jobId + " with code " + moveRes);
+                    }
                     if (moveRes == 1) {
                         bullScripts.moveJobFromActiveToWait(binConn, queueKeys, jobId, workerId);
                         log.debug("All child dependencies already completed; moved parent job {} back to wait", jobId);
@@ -344,46 +351,52 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         return new Builder<>();
     }
 
+    private final Object lifecycleLock = new Object();
+
     @Override
-    public synchronized void start() {
-        if (running.compareAndSet(false, true)) {
-            log.info("Starting OxMQ Batch Worker [{}] for queue '{}' with batchSize {} (Virtual Threads: {})",
-                    workerId, queueName, batchSize, useVirtualThreads);
+    public void start() {
+        boolean shouldSubscribe = false;
+        synchronized (lifecycleLock) {
+            if (running.compareAndSet(false, true)) {
+                log.info("Starting OxMQ Batch Worker [{}] for queue '{}' with batchSize {} (Virtual Threads: {})",
+                        workerId, queueName, batchSize, useVirtualThreads);
 
-            if (this.dispatcherExecutor == null) {
-                if (this.customExecutor != null) {
-                    this.dispatcherExecutor = this.customExecutor;
-                } else {
-                    this.dispatcherExecutor = DispatcherExecutorFactory.createExecutor(useVirtualThreads, "oxmq-batch-worker-" + queueName);
+                if (this.dispatcherExecutor == null) {
+                    if (this.customExecutor != null) {
+                        this.dispatcherExecutor = this.customExecutor;
+                    } else {
+                        this.dispatcherExecutor = DispatcherExecutorFactory.createExecutor(useVirtualThreads, "oxmq-batch-worker-" + queueName);
+                    }
                 }
+
+                this.lockExtender = new LockExtender(connectionManager.getBinaryConnection(), bullScripts,
+                        queueKeys, workerId, lockDurationMs);
+
+                this.stalledJobSentinel = new io.oxmq.watchdog.StalledJobSentinel(connectionManager.getBinaryConnection(),
+                        bullScripts, queueKeys, metrics, lockDurationMs, maxStalledCount);
+
+                this.pollerThread = new Thread(this::pollLoop, "oxmq-batch-poller-" + queueName);
+                this.pollerThread.setDaemon(true);
+                this.pollerThread.start();
+                shouldSubscribe = true;
             }
-
-            this.lockExtender = new LockExtender(connectionManager.getBinaryConnection(), bullScripts,
-                    queueKeys, workerId, lockDurationMs);
-
-            this.stalledJobSentinel = new io.oxmq.watchdog.StalledJobSentinel(connectionManager.getBinaryConnection(),
-                    bullScripts, queueKeys, metrics, lockDurationMs, maxStalledCount);
-
-            this.pollerThread = new Thread(this::pollLoop, "oxmq-batch-poller-" + queueName);
-            this.pollerThread.setDaemon(true);
-            this.pollerThread.start();
-
+        }
+        if (shouldSubscribe) {
             startControlListener();
         }
     }
 
     private void startControlListener() {
         try {
-            this.controlPubSubConn = connectionManager.getPubSubConnection();
+            String controlChannel = queueKeys.toKey("control");
             this.controlListener = new io.lettuce.core.pubsub.RedisPubSubAdapter<>() {
                 @Override
                 public void message(String channel, String message) {
-                    if (channel != null && channel.equals(queueKeys.toKey("control"))
-                            && message != null && message.startsWith("CANCEL:")) {
-                        String[] parts = message.split(":", 3);
-                        if (parts.length >= 2) {
-                            String targetJobId = parts[1];
-                            String cancelReason = parts.length >= 3 ? parts[2] : "Cluster cancellation requested";
+                    if (channel != null && channel.equals(controlChannel) && message != null) {
+                        String[] decoded = OxmqWorker.decodeCancelMessage(message);
+                        if (decoded != null) {
+                            String targetJobId = decoded[0];
+                            String cancelReason = decoded[1];
                             if (isJobActive(targetJobId)) {
                                 log.info("Received cluster-wide CANCEL for active batch job [id: {}] on queue {}: {}",
                                         targetJobId, queueName, cancelReason);
@@ -393,9 +406,8 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                     }
                 }
             };
-            this.controlPubSubConn.addListener(this.controlListener);
-            this.controlPubSubConn.sync().subscribe(queueKeys.toKey("control"));
-            log.debug("OxMQ Batch Worker [{}] subscribed to control channel {}", workerId, queueKeys.toKey("control"));
+            connectionManager.subscribeChannel(controlChannel, this.controlListener);
+            log.debug("OxMQ Batch Worker [{}] subscribed to control channel {}", workerId, controlChannel);
         } catch (Exception e) {
             log.warn("Failed to subscribe to control channel for batch queue {}: {}", queueName, e.getMessage());
         }
@@ -428,16 +440,19 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                     long currentBatchBytes = 0;
                     long pollStartTime = System.currentTimeMillis();
 
+                    long nextDelayHintMs = 0L;
                     if (maxBatchBytes <= 0) {
                         if (groupAffinity) {
                             long now = System.currentTimeMillis();
                             List<Object> groupBatch = extensionScripts.moveToActiveBatchGroup(pollerConn, queueKeys, workerId,
                                     lockDurationMs, batchSize, groupConcurrency, now);
-                            if (groupBatch != null && !groupBatch.isEmpty()) {
+                            if (groupBatch != null && groupBatch.size() >= 3 && groupBatch.get(0) instanceof Number n0 && n0.longValue() == 0L
+                                    && groupBatch.get(2) instanceof Number hint) {
+                                nextDelayHintMs = hint.longValue();
+                            } else if (groupBatch != null && !groupBatch.isEmpty()) {
                                 for (Object item : groupBatch) {
                                     if (item instanceof List<?> tuple && tuple.size() >= 2) {
-                                        Object idObj = tuple.get(1);
-                                        String jobId = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
+                                        String jobId = toUtf8String(tuple.get(1));
                                         if (jobId != null && !jobId.isEmpty() && !"0".equals(jobId)) {
                                             List<?> hashFlat = tuple.get(0) instanceof List<?> list ? list : List.of();
                                             Job<T> job = buildJobFromFlatList(jobId, hashFlat);
@@ -454,8 +469,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                             if (batchResult != null && !batchResult.isEmpty()) {
                                 for (Object item : batchResult) {
                                     if (item instanceof List<?> tuple && tuple.size() >= 2) {
-                                        Object idObj = tuple.get(1);
-                                        String jobId = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
+                                        String jobId = toUtf8String(tuple.get(1));
                                         if (jobId != null && !jobId.isEmpty() && !"0".equals(jobId)) {
                                             List<?> hashFlat = tuple.get(0) instanceof List<?> list ? list : List.of();
                                             Job<T> job = buildJobFromFlatList(jobId, hashFlat);
@@ -468,11 +482,13 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                             if (jobs.isEmpty()) {
                                 List<Object> groupBatch = extensionScripts.moveToActiveBatchGroup(pollerConn, queueKeys, workerId,
                                         lockDurationMs, batchSize, groupConcurrency, now);
-                                if (groupBatch != null && !groupBatch.isEmpty()) {
+                                if (groupBatch != null && groupBatch.size() >= 3 && groupBatch.get(0) instanceof Number n0 && n0.longValue() == 0L
+                                        && groupBatch.get(2) instanceof Number hint) {
+                                    nextDelayHintMs = hint.longValue();
+                                } else if (groupBatch != null && !groupBatch.isEmpty()) {
                                     for (Object item : groupBatch) {
                                         if (item instanceof List<?> tuple && tuple.size() >= 2) {
-                                            Object idObj = tuple.get(1);
-                                            String jobId = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
+                                            String jobId = toUtf8String(tuple.get(1));
                                             if (jobId != null && !jobId.isEmpty() && !"0".equals(jobId)) {
                                                 List<?> hashFlat = tuple.get(0) instanceof List<?> list ? list : List.of();
                                                 Job<T> job = buildJobFromFlatList(jobId, hashFlat);
@@ -486,17 +502,16 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                         }
                     }
 
-                    while (jobs.size() < batchSize) {
+                    // Strict groupAffinity: never mix non-group or cross-group jobs when filling batch
+                    while (!groupAffinity && jobs.size() < batchSize) {
                         long now = System.currentTimeMillis();
                         List<Object> rawResult = bullScripts.moveToActive(pollerConn, queueKeys, workerId,
                                 (int) lockDurationMs, null, workerId, now);
 
-                        if (rawResult == null || rawResult.size() < 2 || rawResult.get(1) == null
-                                || "0".equals(rawResult.get(1).toString()) || "".equals(rawResult.get(1).toString())) {
+                        if (OxmqWorker.isEmptyJobResult(rawResult)) {
                             List<Object> groupResult = extensionScripts.moveToActiveGroup(pollerConn, queueKeys, workerId,
                                     lockDurationMs, groupConcurrency, now);
-                            if (groupResult != null && groupResult.size() >= 2 && groupResult.get(1) != null
-                                    && !"0".equals(groupResult.get(1).toString()) && !"".equals(groupResult.get(1).toString())) {
+                            if (!OxmqWorker.isEmptyJobResult(groupResult)) {
                                 rawResult = groupResult;
                             }
                         }
@@ -516,9 +531,16 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                             continue;
                         }
 
-                        Object idObj = rawResult.get(1);
-                        String jobId = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
-                        if (jobId.isEmpty() || "0".equals(jobId)) {
+                        String jobId = toUtf8String(rawResult.get(1));
+                        if (jobId == null || jobId.isEmpty() || "0".equals(jobId)) {
+                            long expireTime = rawResult.size() > 2 && rawResult.get(2) instanceof Number n ? n.longValue() : 0L;
+                            long nextDelayTs = rawResult.size() > 3 && rawResult.get(3) instanceof Number n ? n.longValue() : 0L;
+                            if (nextDelayTs > now) {
+                                long diff = nextDelayTs - now;
+                                nextDelayHintMs = nextDelayHintMs > 0 ? Math.min(nextDelayHintMs, diff) : diff;
+                            } else if (expireTime > 0) {
+                                nextDelayHintMs = nextDelayHintMs > 0 ? Math.min(nextDelayHintMs, expireTime) : expireTime;
+                            }
                             if (jobs.size() >= minBatchSize || batchTimeoutMs <= 0 || jobs.isEmpty()) {
                                 break;
                             }
@@ -540,7 +562,14 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                         lockExtender.registerJob(jobId);
 
                         if (maxBatchBytes > 0) {
-                            int bytesLen = job.getData() != null ? job.getData().toString().getBytes(StandardCharsets.UTF_8).length : 0;
+                            int bytesLen = 0;
+                            if (job.getData() != null) {
+                                try {
+                                    bytesLen = serializer.serialize(job.getData()).getBytes(StandardCharsets.UTF_8).length;
+                                } catch (Exception ex) {
+                                    bytesLen = job.getData().toString().getBytes(StandardCharsets.UTF_8).length;
+                                }
+                            }
                             currentBatchBytes += bytesLen;
                             if (currentBatchBytes >= maxBatchBytes && !jobs.isEmpty()) {
                                 log.debug("Batch byte budget exceeded ({} >= {} bytes), dispatching {} jobs early",
@@ -552,7 +581,11 @@ public class OxmqBatchWorker<T> implements Worker<T> {
 
                     if (jobs.isEmpty()) {
                         emitDrained();
-                        waitForMarkerOrSleep(pollerConn);
+                        if (nextDelayHintMs > 0) {
+                            TimeUnit.MILLISECONDS.sleep(Math.max(1L, Math.min(nextDelayHintMs, 1000L)));
+                        } else {
+                            waitForMarkerOrSleep(pollerConn);
+                        }
                         continue;
                     }
 
@@ -614,6 +647,44 @@ public class OxmqBatchWorker<T> implements Worker<T> {
             try { l.accept(jobs); } catch (Exception ignored) {}
         }
         try {
+            if (!interceptors.isEmpty()) {
+                List<Job<T>> remainingJobs = new ArrayList<>(jobs.size());
+                for (Job<T> job : jobs) {
+                    boolean skip = false;
+                    for (io.oxmq.interceptor.JobInterceptor interceptor : interceptors) {
+                        io.oxmq.interceptor.InterceptorDecision decision = interceptor.beforeProcess(job);
+                        if (decision != null && decision.isDelay()) {
+                            bullScripts.moveToDelayed(connectionManager.getBinaryConnection(), queueKeys,
+                                    job.getId(), workerId, decision.delayMs(), decision.skipAttempt());
+                            String groupId = job.getGroupKey();
+                            if (groupId != null && !groupId.isBlank()) {
+                                extensionScripts.decrementGroupActiveAsync(connectionManager.getBinaryConnection(), queueKeys, groupId, groupConcurrency);
+                            }
+                            log.debug("Batch job {} [id: {}] intercepted before processing; moved to delayed ({} ms, skipAttempt={})",
+                                    job.getName(), job.getId(), decision.delayMs(), decision.skipAttempt());
+                            skip = true;
+                            break;
+                        } else if (decision != null && decision.isReject()) {
+                            failSingleJob(job, new io.oxmq.exception.JobRejectedException(decision.reason()), Duration.ZERO);
+                            skip = true;
+                            break;
+                        }
+                    }
+                    if (!skip) {
+                        remainingJobs.add(job);
+                    }
+                }
+                if (remainingJobs.isEmpty()) {
+                    return;
+                }
+                if (remainingJobs.size() != jobs.size()) {
+                    for (Job<T> rj : remainingJobs) {
+                        rj.setBatch(remainingJobs);
+                    }
+                    jobs = remainingJobs;
+                }
+            }
+
             log.debug("Executing batch of {} jobs on queue {}", jobs.size(), queueName);
             Object result = processor.process(jobs);
 
@@ -632,6 +703,15 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                 completeBatch(jobs, result, duration);
                 for (Job<T> job : jobs) {
                     metrics.recordJobCompleted(queueName, job.getGroupKey(), duration);
+                    if (!interceptors.isEmpty()) {
+                        for (io.oxmq.interceptor.JobInterceptor interceptor : interceptors) {
+                            try {
+                                interceptor.afterProcess(job, result, duration);
+                            } catch (Throwable it) {
+                                log.warn("Error in interceptor afterProcess for batch job {}: {}", job.getId(), it.getMessage());
+                            }
+                        }
+                    }
                     for (var l : jobCompletedListeners) {
                         try { l.accept(job, result); } catch (Exception ignored) {}
                     }
@@ -647,6 +727,15 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                         Throwable err = job.getBatchFailureReason();
                         failSingleJob(job, err, duration);
                         metrics.recordJobFailed(queueName, job.getGroupKey(), duration, err != null ? err.getClass().getSimpleName() : "Error");
+                        if (!interceptors.isEmpty()) {
+                            for (io.oxmq.interceptor.JobInterceptor interceptor : interceptors) {
+                                try {
+                                    interceptor.onError(job, err, duration);
+                                } catch (Throwable it) {
+                                    log.warn("Error in interceptor onError for batch job {}: {}", job.getId(), it.getMessage());
+                                }
+                            }
+                        }
                         for (var l : jobFailedListeners) {
                             try { l.accept(job, err); } catch (Exception ignored) {}
                         }
@@ -660,6 +749,15 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                     completeBatch(successfulJobs, result, duration);
                     for (Job<T> job : successfulJobs) {
                         metrics.recordJobCompleted(queueName, job.getGroupKey(), duration);
+                        if (!interceptors.isEmpty()) {
+                            for (io.oxmq.interceptor.JobInterceptor interceptor : interceptors) {
+                                try {
+                                    interceptor.afterProcess(job, result, duration);
+                                } catch (Throwable it) {
+                                    log.warn("Error in interceptor afterProcess for batch job {}: {}", job.getId(), it.getMessage());
+                                }
+                            }
+                        }
                         for (var l : jobCompletedListeners) {
                             try { l.accept(job, result); } catch (Exception ignored) {}
                         }
@@ -696,13 +794,15 @@ public class OxmqBatchWorker<T> implements Worker<T> {
             }
             log.debug("Batch of {} jobs moved to delayed state via DelayedException (delay: {} ms, skipAttempt: true)", jobs.size(), de.getDelayMs());
         } catch (io.oxmq.exception.WaitingChildrenException wce) {
+            // Return all sibling jobs in the batch to wait (except any moved to waiting-children)
             for (Job<T> job : jobs) {
-                String groupId = job.getGroupKey();
-                if (groupId != null && !groupId.isBlank()) {
-                    try {
+                try {
+                    bullScripts.moveJobFromActiveToWait(connectionManager.getBinaryConnection(), queueKeys, job.getId(), workerId);
+                    String groupId = job.getGroupKey();
+                    if (groupId != null && !groupId.isBlank()) {
                         extensionScripts.decrementGroupActive(connectionManager.getBinaryConnection(), queueKeys, groupId, groupConcurrency);
-                    } catch (Exception ignored) {}
-                }
+                    }
+                } catch (Exception ignored) {}
             }
             log.debug("Batch job moved to waiting-children state via WaitingChildrenException");
         } catch (io.oxmq.exception.WaitingException we) {
@@ -717,6 +817,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
             }
             log.debug("Batch of {} jobs moved to wait state via WaitingException", jobs.size());
         } catch (InterruptedException | io.oxmq.exception.JobCancelledException ie) {
+            Thread.interrupted(); // Clear interrupted flag so Redis failBatch cleanup can succeed
             long durationNanos = System.nanoTime() - startTime;
             Duration duration = Duration.ofNanos(durationNanos);
             String reason = ie.getMessage() != null ? ie.getMessage() : "Batch cancelled";
@@ -737,12 +838,22 @@ public class OxmqBatchWorker<T> implements Worker<T> {
             }
             log.info("Batch of {} jobs was cancelled on queue {}: {}", jobs.size(), queueName, reason);
         } catch (Throwable t) {
+            Thread.interrupted(); // Clear interrupted flag if set
             long durationNanos = System.nanoTime() - startTime;
             Duration duration = Duration.ofNanos(durationNanos);
 
             failBatch(jobs, t, duration);
             for (Job<T> job : jobs) {
                 metrics.recordJobFailed(queueName, job.getGroupKey(), duration, t.getClass().getSimpleName());
+                if (!interceptors.isEmpty()) {
+                    for (io.oxmq.interceptor.JobInterceptor interceptor : interceptors) {
+                        try {
+                            interceptor.onError(job, t, duration);
+                        } catch (Throwable it) {
+                            log.warn("Error in interceptor onError for batch job {}: {}", job.getId(), it.getMessage());
+                        }
+                    }
+                }
                 for (var l : jobFailedListeners) {
                     try { l.accept(job, t); } catch (Exception ignored) {}
                 }
@@ -765,10 +876,11 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         String serializedResult = serializer.serialize(result);
         var binConn = connectionManager.getBinaryConnection();
         List<CompletableFuture<?>> futures = new ArrayList<>(jobs.size() * 2);
+        List<Map.Entry<String, CompletableFuture<Object>>> moveFutures = new ArrayList<>(jobs.size());
 
         for (Job<T> job : jobs) {
             JobOptions opts = job.getOpts();
-            futures.add(bullScripts.moveToFinishedAsync(
+            CompletableFuture<Object> moveFut = bullScripts.moveToFinishedAsync(
                 binConn,
                 queueKeys,
                 job.getId(),
@@ -778,7 +890,9 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                 workerId,
                 false,
                 opts != null ? opts.toMap() : Map.of()
-            ));
+            );
+            futures.add(moveFut);
+            moveFutures.add(Map.entry(job.getId(), moveFut));
 
             String groupId = job.getGroupKey();
             if (groupId != null && !groupId.isBlank()) {
@@ -789,6 +903,13 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         try {
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
                     .get(15, TimeUnit.SECONDS);
+            for (var entry : moveFutures) {
+                Object res = entry.getValue().getNow(null);
+                if (!OxmqWorker.isMoveToFinishedSuccess(res)) {
+                    log.warn("moveToFinished (completed) failed for batch job [id: {}] on queue {}: {}",
+                            entry.getKey(), queueName, res);
+                }
+            }
         } catch (Exception e) {
             log.warn("Error awaiting pipelined batch completion on queue {}: {}", queueName, e.getMessage());
         }
@@ -817,7 +938,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         Map.entry("rjk", "repeatJobKey"),
         Map.entry("repeatJobKey", "repeatJobKey"),
         Map.entry("deid", "deid"),
-        Map.entry("pb", "parentKey")
+        Map.entry("pb", "processedBy")
     );
 
     private void failSingleJob(Job<T> job, Throwable error, Duration duration) {
@@ -838,6 +959,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
 
         var binConn = connectionManager.getBinaryConnection();
         List<CompletableFuture<?>> futures = new ArrayList<>(jobs.size() * 2);
+        List<Map.Entry<String, CompletableFuture<Object>>> moveFutures = new ArrayList<>(jobs.size());
 
         for (Job<T> job : jobs) {
             JobOptions opts = job.getOpts();
@@ -918,7 +1040,7 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                     serializer.serialize(List.of(stackTrace)),
                     failedReasonValue
                 ));
-                futures.add(bullScripts.moveToFinishedAsync(
+                CompletableFuture<Object> moveFut = bullScripts.moveToFinishedAsync(
                     binConn,
                     queueKeys,
                     job.getId(),
@@ -928,7 +1050,9 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                     workerId,
                     false,
                     opts != null ? opts.toMap() : Map.of()
-                ));
+                );
+                futures.add(moveFut);
+                moveFutures.add(Map.entry(job.getId(), moveFut));
             }
 
             String groupId = job.getGroupKey();
@@ -940,6 +1064,13 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         try {
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
                     .get(15, TimeUnit.SECONDS);
+            for (var entry : moveFutures) {
+                Object res = entry.getValue().getNow(null);
+                if (!OxmqWorker.isMoveToFinishedSuccess(res)) {
+                    log.warn("moveToFinished (failed) failed for batch job [id: {}] on queue {}: {}",
+                            entry.getKey(), queueName, res);
+                }
+            }
         } catch (Exception e) {
             log.warn("Error awaiting pipelined batch failure on queue {}: {}", queueName, e.getMessage());
         }
@@ -1033,89 +1164,6 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                 Thread.currentThread().interrupt();
             }
         }
-    }
-
-    private Job<T> buildJobFromFields(String jobId, Map<String, String> fields) {
-        String jobName = fields.getOrDefault("name", "unnamed");
-        String dataStr = fields.get("data");
-        String optsStr = fields.get("opts");
-        String attemptsStr = fields.get("attemptsMade");
-        if (attemptsStr == null) {
-            attemptsStr = fields.get("atm");
-        }
-        String attemptsStartedStr = fields.get("attemptsStarted");
-        if (attemptsStartedStr == null) {
-            attemptsStartedStr = fields.get("ats");
-        }
-        String processedOnStr = fields.get("processedOn");
-        if (processedOnStr == null) {
-            processedOnStr = fields.get("pro");
-        }
-        String timestampStr = fields.get("timestamp");
-        String parentKeyStr = fields.get("parentKey");
-
-        T data = payloadClass != null ? serializer.deserialize(dataStr, payloadClass) : (T) dataStr;
-        JobOptions opts = (optsStr == null || optsStr.isBlank() || "{}".equals(optsStr))
-                ? JobOptions.defaults()
-                : serializer.deserialize(optsStr, JobOptions.class);
-
-        Job<T> job = new Job<>(jobId, jobName, data, opts);
-        job.setQueueName(queueName);
-        String groupKeyStr = fields.get("groupKey");
-        if (groupKeyStr == null) {
-            groupKeyStr = fields.get("gid");
-        }
-        if (groupKeyStr != null && !groupKeyStr.isBlank()) {
-            job.setGroupKey(groupKeyStr);
-        } else if (opts != null && opts.getGroup() != null && opts.getGroup().getId() != null) {
-            job.setGroupKey(opts.getGroup().getId());
-        }
-        if (attemptsStr != null) {
-            try { job.setAttemptsMade(Integer.parseInt(attemptsStr)); } catch (NumberFormatException ignored) {}
-        }
-        if (attemptsStartedStr != null) {
-            try { job.setAttemptsStarted(Integer.parseInt(attemptsStartedStr)); } catch (NumberFormatException ignored) {}
-        }
-        if (processedOnStr != null) {
-            try { job.setProcessedOn(Long.parseLong(processedOnStr)); } catch (NumberFormatException ignored) {}
-        }
-        if (timestampStr != null) {
-            try {
-                long ts = Long.parseLong(timestampStr);
-                job.setTimestamp(ts);
-                long waitTimeMs = System.currentTimeMillis() - ts;
-                metrics.recordJobWaitTime(queueName, Duration.ofMillis(Math.max(0, waitTimeMs)));
-            } catch (NumberFormatException ignored) {}
-        }
-        if (parentKeyStr != null) job.setParentKey(parentKeyStr);
-        String checkpointStr = fields.get("checkpoint");
-        String checkpointStepStr = fields.get("checkpoint_step");
-        if (checkpointStr != null) job.setCheckpointJson(checkpointStr);
-        if (checkpointStepStr != null) job.setCheckpointStep(checkpointStepStr);
-        String rjkStr = fields.get("repeatJobKey");
-        if (rjkStr == null) {
-            rjkStr = fields.get("rjk");
-        }
-        if (rjkStr != null) job.setRepeatJobKey(rjkStr);
-
-        job.setContext(batchWorkerJobContext);
-        return job;
-    }
-
-    private Map<String, String> parseHashFields(List<?> flatList) {
-        if (flatList == null || flatList.isEmpty()) {
-            return Map.of();
-        }
-        int expectedEntries = flatList.size() / 2;
-        Map<String, String> map = new HashMap<>(Math.max(8, (int) (expectedEntries / 0.75f) + 1));
-        for (int i = 0; i < flatList.size() - 1; i += 2) {
-            String canonicalKey = OxmqWorker.matchCanonicalKey(flatList.get(i));
-            if (canonicalKey != null) {
-                String val = toUtf8String(flatList.get(i + 1));
-                map.put(canonicalKey, val);
-            }
-        }
-        return map;
     }
 
     private String toUtf8String(Object obj) {
@@ -1320,8 +1368,16 @@ public class OxmqBatchWorker<T> implements Worker<T> {
      * @return true if rate limit was applied
      */
     public boolean rateLimitGroup(String groupId, Duration duration) {
+        return rateLimitGroup(groupId, 0, duration);
+    }
+
+    public boolean rateLimitGroup(String groupId, int maxJobs, Duration duration) {
+        return rateLimitGroup(groupId, maxJobs, duration != null ? duration.toMillis() : 0L);
+    }
+
+    public boolean rateLimitGroup(String groupId, int maxJobs, long durationMs) {
         return extensionScripts.setGroupRateLimit(connectionManager.getBinaryConnection(), queueKeys, groupId,
-                duration != null ? duration.toMillis() : 0);
+                maxJobs, durationMs);
     }
 
     @Override
@@ -1338,8 +1394,14 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         if (running.compareAndSet(true, false)) {
             log.info("Closing OxMQ Batch Worker [{}] for queue {}", workerId, queueName);
 
-            if (pollerThread != null) {
-                pollerThread.interrupt();
+            Thread pThread = pollerThread;
+            if (pThread != null) {
+                pThread.interrupt();
+                try {
+                    pThread.join(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
 
             if (dispatcherExecutor != null && customExecutor == null) {
@@ -1363,19 +1425,15 @@ public class OxmqBatchWorker<T> implements Worker<T> {
                 stalledJobSentinel.close();
             }
 
-            if (controlPubSubConn != null) {
-                try {
-                    controlPubSubConn.sync().unsubscribe(queueKeys.toKey("control"));
-                    if (controlListener != null) {
-                        controlPubSubConn.removeListener(controlListener);
-                    }
-                } catch (Exception ignored) {}
+            if (controlListener != null) {
+                connectionManager.unsubscribeChannel(queueKeys.toKey("control"), controlListener);
+                controlListener = null;
             }
 
-            if (ownsConnectionManager && connectionManager != null) {
-                connectionManager.close();
-            }
             log.info("OxMQ Batch Worker [{}] stopped successfully", workerId);
+        }
+        if (ownsConnectionManager && connectionManager != null && !connectionManager.isClosed()) {
+            connectionManager.close();
         }
     }
 
@@ -1398,6 +1456,27 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         private LuaScriptManager scriptManager;
         private JobSerializer serializer;
         private OxmqMetrics metrics;
+        private List<io.oxmq.interceptor.JobInterceptor> interceptors;
+
+        public Builder<T> interceptor(io.oxmq.interceptor.JobInterceptor interceptor) {
+            if (interceptor != null) {
+                if (this.interceptors == null) {
+                    this.interceptors = new ArrayList<>();
+                }
+                this.interceptors.add(interceptor);
+            }
+            return this;
+        }
+
+        public Builder<T> interceptors(List<io.oxmq.interceptor.JobInterceptor> interceptors) {
+            if (interceptors != null && !interceptors.isEmpty()) {
+                if (this.interceptors == null) {
+                    this.interceptors = new ArrayList<>();
+                }
+                this.interceptors.addAll(interceptors);
+            }
+            return this;
+        }
 
         public Builder<T> queueName(String queueName) {
             this.queueName = queueName;
@@ -1517,12 +1596,18 @@ public class OxmqBatchWorker<T> implements Worker<T> {
         }
 
         public Builder<T> redisUri(String redisUri) {
+            if (this.ownsConnectionManager && this.connectionManager != null) {
+                this.connectionManager.close();
+            }
             this.connectionManager = new RedisConnectionManager(redisUri);
             this.ownsConnectionManager = true;
             return this;
         }
 
         public Builder<T> redisClient(RedisClient redisClient) {
+            if (this.ownsConnectionManager && this.connectionManager != null) {
+                this.connectionManager.close();
+            }
             this.connectionManager = new RedisConnectionManager(redisClient);
             this.ownsConnectionManager = true;
             return this;

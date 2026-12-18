@@ -70,7 +70,8 @@ public class PriorityQuotaGovernorPlugin implements JobInterceptor {
 
     @Override
     public InterceptorDecision beforeProcess(Job<?> job) {
-        int jobPriority = job.getOpts() != null && job.getOpts().getPriority() > 0 ? job.getOpts().getPriority() : 10;
+        // BullMQ treats priority 0 as immediate/highest priority (wait list), ahead of 1..N prioritized zset
+        int jobPriority = job.getOpts() != null ? Math.max(0, job.getOpts().getPriority()) : 0;
 
         // High priority jobs (priority <= threshold) are exempt from yielding!
         if (jobPriority <= priorityThreshold) {

@@ -1,7 +1,11 @@
 package io.oxmq.lua;
 
 /**
- * Enumeration of all 49 standalone BullMQ Lua scripts used by OxMQ.
+ * Enumeration of all 64 official, unmodified upstream BullMQ Lua command scripts used by OxMQ.
+ * <p>
+ * Scripts are synced verbatim from the official {@code bullmq} package (see
+ * {@code lua/BULLMQ_VERSION} and {@code scripts/sync-bullmq-lua.sh}). {@code --- @include}
+ * directives are resolved automatically by {@link LuaScriptManager} at class initialization.
  */
 public enum LuaScript {
     ADD_STANDARD_JOB("lua/addStandardJob-9.lua", 9),
@@ -16,6 +20,7 @@ public enum LuaScript {
     EXTEND_LOCK("lua/extendLock-2.lua", 2),
     EXTEND_LOCKS("lua/extendLocks-1.lua", 1),
     RELEASE_LOCK("lua/releaseLock-1.lua", 1),
+    RELEASE_PARENT_IF_NO_PENDING_DEPENDENCIES("lua/releaseParentIfNoPendingDependencies-2.lua", 2),
     MOVE_STALLED_JOBS_TO_WAIT("lua/moveStalledJobsToWait-9.lua", 9),
     MOVE_JOB_FROM_ACTIVE_TO_WAIT("lua/moveJobFromActiveToWait-9.lua", 9),
     MOVE_JOBS_TO_WAIT("lua/moveJobsToWait-8.lua", 8),
@@ -52,7 +57,23 @@ public enum LuaScript {
     IS_MAXED("lua/isMaxed-2.lua", 2),
     CHANGE_DELAY("lua/changeDelay-4.lua", 4),
     CHANGE_PRIORITY("lua/changePriority-7.lua", 7),
-    PAGINATE("lua/paginate-1.lua", 1);
+    PAGINATE("lua/paginate-1.lua", 1),
+
+    // Official BullMQ Relay scripts (v6.4+)
+    RELAY_ACK_INBOX("lua/relayAckInbox-1.lua", 1),
+    RELAY_DELETE_RETAINED("lua/relayDeleteRetained-1.lua", 1),
+    RELAY_GET("lua/relayGet-1.lua", 1),
+    RELAY_GET_NAMESPACES("lua/relayGetNamespaces-1.lua", 1),
+    RELAY_HEARTBEAT("lua/relayHeartbeat-1.lua", 1),
+    RELAY_PUBLISH("lua/relayPublish-1.lua", 1),
+    RELAY_READ_INBOX("lua/relayReadInbox-1.lua", 1),
+    RELAY_REGISTER_NODE("lua/relayRegisterNode-1.lua", 1),
+    RELAY_REMOVE_ENDPOINT("lua/relayRemoveEndpoint-1.lua", 1),
+    RELAY_SUBSCRIBE("lua/relaySubscribe-1.lua", 1),
+    RELAY_SWEEP("lua/relaySweep-1.lua", 1),
+    RELAY_TOUCH_NAMESPACE("lua/relayTouchNamespace-1.lua", 1),
+    RELAY_TRIM_INBOX("lua/relayTrimInbox-1.lua", 1),
+    RELAY_UNREGISTER_NODE("lua/relayUnregisterNode-1.lua", 1);
 
     private final String resourcePath;
     private final int numberOfKeys;

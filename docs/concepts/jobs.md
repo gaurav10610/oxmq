@@ -181,7 +181,8 @@ try {
 
 ### Asynchronous / Non-Blocking:
 ```java
-CompletableFuture<Object> future = job.waitUntilFinishedAsync(queueEvents, Duration.ofSeconds(30));
+CompletableFuture<Object> future = job.waitUntilFinishedAsync(queueEvents)
+        .orTimeout(30, TimeUnit.SECONDS);
 future.thenAccept(result -> log.info("Async result received: {}", result));
 ```
 
@@ -474,9 +475,9 @@ public class TaskListener {
         concurrency = 20,
         jobTimeoutMs = 30000, // 30s default
         jobTimeouts = {
-            @JobTimeout(task = "fast-notification", timeout = 5000),
-            @JobTimeout(task = "generate-pdf", timeout = 120000),
-            @JobTimeout(task = "monthly-analytics", timeout = 900000)
+            "fast-notification:5000",
+            "generate-pdf:120000",
+            "monthly-analytics:900000"
         }
     )
     public void handleTask(Job<Object> job) {

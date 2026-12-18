@@ -75,24 +75,31 @@ public class BullScripts {
     public String addStandardJob(StatefulRedisConnection<String, byte[]> connection,
                                  QueueKeys keys, String customId, String name,
                                  String jsonData, Map<String, Object> opts, long timestamp) {
-        String[] redisKeys = keys.getAddStandardJobKeys();
+        return addStandardJob(connection, keys, customId, name, jsonData, opts, timestamp, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public String addStandardJob(StatefulRedisConnection<String, byte[]> connection,
+                                 QueueKeys keys, String customId, String name,
+                                 String jsonData, Map<String, Object> opts, long timestamp,
+                                 boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddStandardJobKeys();
+        Map<String, Object> safeOpts = opts != null ? opts : Map.of();
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         Object result = scriptManager.evalBinary(connection, LuaScript.ADD_STANDARD_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes);
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts);
 
         return parseJobIdResult(result, "addStandardJob");
     }
@@ -100,49 +107,66 @@ public class BullScripts {
     public CompletableFuture<String> addStandardJobAsync(StatefulRedisConnection<String, byte[]> connection,
                                                            QueueKeys keys, String customId, String name,
                                                            String jsonData, Map<String, Object> opts, long timestamp) {
-        String[] redisKeys = keys.getAddStandardJobKeys();
+        return addStandardJobAsync(connection, keys, customId, name, jsonData, opts, timestamp, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public CompletableFuture<String> addStandardJobAsync(StatefulRedisConnection<String, byte[]> connection,
+                                                           QueueKeys keys, String customId, String name,
+                                                           String jsonData, Map<String, Object> opts, long timestamp,
+                                                           boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddStandardJobKeys();
+        Map<String, Object> safeOpts = opts != null ? opts : Map.of();
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         return scriptManager.evalBinaryAsync(connection, LuaScript.ADD_STANDARD_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes)
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts)
             .toCompletableFuture()
             .thenApply(res -> parseJobIdResult(res, "addStandardJob"));
     }
 
     public String addDelayedJob(StatefulRedisConnection<String, byte[]> connection,
-                               QueueKeys keys, String customId, String name,
-                               String jsonData, Map<String, Object> opts, long timestamp, long delay) {
-        String[] redisKeys = keys.getAddDelayedJobKeys();
+                                QueueKeys keys, String customId, String name,
+                                String jsonData, Map<String, Object> opts, long timestamp, long delay) {
+        return addDelayedJob(connection, keys, customId, name, jsonData, opts, timestamp, delay, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public String addDelayedJob(StatefulRedisConnection<String, byte[]> connection,
+                                QueueKeys keys, String customId, String name,
+                                String jsonData, Map<String, Object> opts, long timestamp, long delay,
+                                boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddDelayedJobKeys();
+        Map<String, Object> safeOpts = opts != null ? new HashMap<>(opts) : new HashMap<>();
+        if (delay > 0 && !safeOpts.containsKey("delay")) {
+            safeOpts.put("delay", delay);
+        }
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         Object result = scriptManager.evalBinary(connection, LuaScript.ADD_DELAYED_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes);
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts);
 
         return parseJobIdResult(result, "addDelayedJob");
     }
@@ -150,24 +174,34 @@ public class BullScripts {
     public CompletableFuture<String> addDelayedJobAsync(StatefulRedisConnection<String, byte[]> connection,
                                                          QueueKeys keys, String customId, String name,
                                                          String jsonData, Map<String, Object> opts, long timestamp, long delay) {
-        String[] redisKeys = keys.getAddDelayedJobKeys();
+        return addDelayedJobAsync(connection, keys, customId, name, jsonData, opts, timestamp, delay, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public CompletableFuture<String> addDelayedJobAsync(StatefulRedisConnection<String, byte[]> connection,
+                                                         QueueKeys keys, String customId, String name,
+                                                         String jsonData, Map<String, Object> opts, long timestamp, long delay,
+                                                         boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddDelayedJobKeys();
+        Map<String, Object> safeOpts = opts != null ? new HashMap<>(opts) : new HashMap<>();
+        if (delay > 0 && !safeOpts.containsKey("delay")) {
+            safeOpts.put("delay", delay);
+        }
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         return scriptManager.evalBinaryAsync(connection, LuaScript.ADD_DELAYED_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes)
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts)
             .toCompletableFuture()
             .thenApply(res -> parseJobIdResult(res, "addDelayedJob"));
     }
@@ -175,24 +209,34 @@ public class BullScripts {
     public String addPrioritizedJob(StatefulRedisConnection<String, byte[]> connection,
                                     QueueKeys keys, String customId, String name,
                                     String jsonData, Map<String, Object> opts, long timestamp, int priority) {
-        String[] redisKeys = keys.getAddPrioritizedJobKeys();
+        return addPrioritizedJob(connection, keys, customId, name, jsonData, opts, timestamp, priority, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public String addPrioritizedJob(StatefulRedisConnection<String, byte[]> connection,
+                                    QueueKeys keys, String customId, String name,
+                                    String jsonData, Map<String, Object> opts, long timestamp, int priority,
+                                    boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddPrioritizedJobKeys();
+        Map<String, Object> safeOpts = opts != null ? new HashMap<>(opts) : new HashMap<>();
+        if (priority > 0 && !safeOpts.containsKey("priority")) {
+            safeOpts.put("priority", priority);
+        }
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         Object result = scriptManager.evalBinary(connection, LuaScript.ADD_PRIORITIZED_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes);
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts);
 
         return parseJobIdResult(result, "addPrioritizedJob");
     }
@@ -200,24 +244,34 @@ public class BullScripts {
     public CompletableFuture<String> addPrioritizedJobAsync(StatefulRedisConnection<String, byte[]> connection,
                                                              QueueKeys keys, String customId, String name,
                                                              String jsonData, Map<String, Object> opts, long timestamp, int priority) {
-        String[] redisKeys = keys.getAddPrioritizedJobKeys();
+        return addPrioritizedJobAsync(connection, keys, customId, name, jsonData, opts, timestamp, priority, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public CompletableFuture<String> addPrioritizedJobAsync(StatefulRedisConnection<String, byte[]> connection,
+                                                             QueueKeys keys, String customId, String name,
+                                                             String jsonData, Map<String, Object> opts, long timestamp, int priority,
+                                                             boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddPrioritizedJobKeys();
+        Map<String, Object> safeOpts = opts != null ? new HashMap<>(opts) : new HashMap<>();
+        if (priority > 0 && !safeOpts.containsKey("priority")) {
+            safeOpts.put("priority", priority);
+        }
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
 
         return scriptManager.evalBinaryAsync(connection, LuaScript.ADD_PRIORITIZED_JOB,
-            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts, tsBytes)
+            ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts)
             .toCompletableFuture()
             .thenApply(res -> parseJobIdResult(res, "addPrioritizedJob"));
     }
@@ -225,25 +279,51 @@ public class BullScripts {
     public String addParentJob(StatefulRedisConnection<String, byte[]> connection,
                                QueueKeys keys, String customId, String name,
                                String jsonData, Map<String, Object> opts, long timestamp) {
-        String[] redisKeys = keys.getAddParentJobKeys();
+        return addParentJob(connection, keys, customId, name, jsonData, opts, timestamp, false);
+    }
 
-        String parentKey = (String) opts.get("parentKey");
+    public String addParentJob(StatefulRedisConnection<String, byte[]> connection,
+                               QueueKeys keys, String customId, String name,
+                               String jsonData, Map<String, Object> opts, long timestamp,
+                               boolean deferParentRelease) {
+        String[] redisKeys = keys.getAddParentJobKeys();
+        Map<String, Object> safeOpts = opts != null ? opts : Map.of();
+
+        String parentKey = (String) safeOpts.get("parentKey");
         @SuppressWarnings("unchecked")
-        Map<String, Object> parent = (Map<String, Object>) opts.get("parent");
-        String repeatJobKey = (String) opts.get("repeatJobKey");
-        String deduplicationId = (String) opts.get("deduplicationId");
+        Map<String, Object> parent = (Map<String, Object>) safeOpts.get("parent");
+        String repeatJobKey = (String) safeOpts.get("repeatJobKey");
+        String deduplicationId = (String) safeOpts.get("deduplicationId");
 
         byte[] packedArgs = BullMsgPack.buildAddJobArgs(
             keys.toKey(""), customId, name, timestamp,
-            parentKey, parent, repeatJobKey, deduplicationId
+            parentKey, parent, repeatJobKey, deduplicationId, deferParentRelease
         );
-        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(opts));
+        byte[] packedOpts = BullMsgPack.pack(BullMsgPack.encodeOpts(safeOpts));
         byte[] dataBytes = jsonData != null ? jsonData.getBytes(StandardCharsets.UTF_8) : "{}".getBytes(StandardCharsets.UTF_8);
 
         Object result = scriptManager.evalBinary(connection, LuaScript.ADD_PARENT_JOB,
             ScriptOutputType.VALUE, redisKeys, packedArgs, dataBytes, packedOpts);
 
         return parseJobIdResult(result, "addParentJob");
+    }
+
+    /**
+     * Releases a parent job from {@code waiting-children} if it has no remaining pending dependencies.
+     * Used after inserting a flow tree with {@code deferParentRelease = true} (BullMQ v6.7+).
+     */
+    public void releaseParentIfNoPendingDependencies(StatefulRedisConnection<String, byte[]> connection,
+                                                       String parentKey, String parentQueuePrefix,
+                                                       String parentId, long timestamp) {
+        String[] redisKeys = new String[] {
+            parentKey,
+            parentKey + ":dependencies"
+        };
+        byte[] queueKeyBytes = parentQueuePrefix.getBytes(StandardCharsets.UTF_8);
+        byte[] parentIdBytes = parentId.getBytes(StandardCharsets.UTF_8);
+        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
+        scriptManager.evalBinary(connection, LuaScript.RELEASE_PARENT_IF_NO_PENDING_DEPENDENCIES,
+            ScriptOutputType.STATUS, redisKeys, queueKeyBytes, parentIdBytes, tsBytes);
     }
 
     public List<Object> moveToActive(StatefulRedisConnection<String, byte[]> connection,
@@ -283,6 +363,13 @@ public class BullScripts {
                                  QueueKeys keys, String jobId, String value,
                                  String propVal, String target, String token,
                                  boolean fetchNext, Map<String, Object> jobOpts) {
+        return moveToFinished(connection, keys, jobId, value, propVal, target, token, fetchNext, jobOpts, 30000);
+    }
+
+    public Object moveToFinished(StatefulRedisConnection<String, byte[]> connection,
+                                 QueueKeys keys, String jobId, String value,
+                                 String propVal, String target, String token,
+                                 boolean fetchNext, Map<String, Object> jobOpts, int lockDurationMs) {
         String[] redisKeys = keys.getMoveToFinishedKeys(target, jobId);
 
         long timestamp = System.currentTimeMillis();
@@ -291,6 +378,9 @@ public class BullScripts {
         packedOpts.put("keepJobs", resolveKeepJobs(target, jobOpts));
         packedOpts.put("maxMetricsSize", "");
         packedOpts.put("attempts", (jobOpts != null && jobOpts.get("attempts") != null) ? jobOpts.get("attempts") : 1);
+        if (fetchNext) {
+            packedOpts.put("lockDuration", lockDurationMs > 0 ? lockDurationMs : 30000);
+        }
         if (jobOpts != null) {
             packedOpts.put("fpof", Boolean.TRUE.equals(jobOpts.get("failParentOnFailure")));
             packedOpts.put("cpof", Boolean.TRUE.equals(jobOpts.get("continueParentOnFailure")));
@@ -317,6 +407,13 @@ public class BullScripts {
                                                          QueueKeys keys, String jobId, String value,
                                                          String propVal, String target, String token,
                                                          boolean fetchNext, Map<String, Object> jobOpts) {
+        return moveToFinishedAsync(connection, keys, jobId, value, propVal, target, token, fetchNext, jobOpts, 30000);
+    }
+
+    public CompletableFuture<Object> moveToFinishedAsync(StatefulRedisConnection<String, byte[]> connection,
+                                                         QueueKeys keys, String jobId, String value,
+                                                         String propVal, String target, String token,
+                                                         boolean fetchNext, Map<String, Object> jobOpts, int lockDurationMs) {
         String[] redisKeys = keys.getMoveToFinishedKeys(target, jobId);
 
         long timestamp = System.currentTimeMillis();
@@ -325,6 +422,9 @@ public class BullScripts {
         packedOpts.put("keepJobs", resolveKeepJobs(target, jobOpts));
         packedOpts.put("maxMetricsSize", "");
         packedOpts.put("attempts", (jobOpts != null && jobOpts.get("attempts") != null) ? jobOpts.get("attempts") : 1);
+        if (fetchNext) {
+            packedOpts.put("lockDuration", lockDurationMs > 0 ? lockDurationMs : 30000);
+        }
         if (jobOpts != null) {
             packedOpts.put("fpof", Boolean.TRUE.equals(jobOpts.get("failParentOnFailure")));
             packedOpts.put("cpof", Boolean.TRUE.equals(jobOpts.get("continueParentOnFailure")));
@@ -880,10 +980,24 @@ public class BullScripts {
 
         if (result instanceof List<?> list && !list.isEmpty()) {
             Object first = list.get(0);
-            if (first instanceof byte[] bytes) {
-                return new String(bytes, StandardCharsets.UTF_8);
+            if (first instanceof Number num && num.longValue() < 0) {
+                throw new IllegalStateException("addJobScheduler returned error code: " + num);
             }
-            return first != null ? first.toString() : null;
+            if (first instanceof byte[] bytes) {
+                String val = new String(bytes, StandardCharsets.UTF_8);
+                if ("-10".equals(val) || "-11".equals(val)) {
+                    throw new IllegalStateException("addJobScheduler returned error code: " + val);
+                }
+                return val;
+            }
+            if (first != null) {
+                String val = first.toString();
+                if ("-10".equals(val) || "-11".equals(val)) {
+                    throw new IllegalStateException("addJobScheduler returned error code: " + val);
+                }
+                return val;
+            }
+            return null;
         }
         return parseJobIdResult(result, "addJobScheduler");
     }
@@ -1081,16 +1195,48 @@ public class BullScripts {
 
     public Long removeOrphanedJobs(StatefulRedisConnection<String, byte[]> connection,
                                    QueueKeys keys, List<String> candidateJobIds) {
+        if (candidateJobIds == null || candidateJobIds.isEmpty()) {
+            return 0L;
+        }
+        // Protect live virtual-group jobs (waiting, prioritized, delayed) from being treated as orphans
+        var sync = connection.sync();
+        List<String> filteredCandidates = new ArrayList<>(candidateJobIds.size());
+        String groupKeyField = "groupKey";
+        String groupsDelayedKey = keys.getKey("groups:delayed");
+        for (String candidateId : candidateJobIds) {
+            if (candidateId == null || candidateId.isBlank()) {
+                continue;
+            }
+            String jobKey = keys.toJobKey(candidateId);
+            if (Boolean.FALSE.equals(sync.exists(jobKey) > 0)) {
+                continue;
+            }
+            byte[] groupBytes = sync.hget(jobKey, groupKeyField);
+            if (groupBytes != null && groupBytes.length > 0) {
+                String gid = new String(groupBytes, StandardCharsets.UTF_8);
+                if (!gid.isBlank()) {
+                    byte[] candidateBytes = candidateId.getBytes(StandardCharsets.UTF_8);
+                    Long inWait = sync.lpos(keys.toKey("groups:" + gid), candidateBytes);
+                    Double inPrio = sync.zscore(keys.toKey("groups:" + gid + ":prioritized"), candidateBytes);
+                    Double inDelayed = sync.zscore(groupsDelayedKey, candidateBytes);
+                    if (inWait != null || inPrio != null || inDelayed != null) {
+                        continue;
+                    }
+                }
+            }
+            filteredCandidates.add(candidateId);
+        }
+        if (filteredCandidates.isEmpty()) {
+            return 0L;
+        }
         String[] redisKeys = keys.getToKeyEmptyArray();
-        int candidateCount = candidateJobIds != null ? candidateJobIds.size() : 0;
+        int candidateCount = filteredCandidates.size();
         byte[][] args = new byte[ORPHAN_STATE_SUFFIX_BYTES.length + ORPHAN_SUBKEY_SUFFIX_BYTES.length + candidateCount][];
         System.arraycopy(ORPHAN_STATE_SUFFIX_BYTES, 0, args, 0, ORPHAN_STATE_SUFFIX_BYTES.length);
         System.arraycopy(ORPHAN_SUBKEY_SUFFIX_BYTES, 0, args, ORPHAN_STATE_SUFFIX_BYTES.length, ORPHAN_SUBKEY_SUFFIX_BYTES.length);
-        if (candidateJobIds != null) {
-            int offset = ORPHAN_STATE_SUFFIX_BYTES.length + ORPHAN_SUBKEY_SUFFIX_BYTES.length;
-            for (int i = 0; i < candidateCount; i++) {
-                args[offset + i] = candidateJobIds.get(i).getBytes(StandardCharsets.UTF_8);
-            }
+        int offset = ORPHAN_STATE_SUFFIX_BYTES.length + ORPHAN_SUBKEY_SUFFIX_BYTES.length;
+        for (int i = 0; i < candidateCount; i++) {
+            args[offset + i] = filteredCandidates.get(i).getBytes(StandardCharsets.UTF_8);
         }
 
         return scriptManager.evalBinary(connection, LuaScript.REMOVE_ORPHANED_JOBS,
@@ -1241,7 +1387,11 @@ public class BullScripts {
     public String updateJobScheduler(StatefulRedisConnection<String, byte[]> connection,
                                      QueueKeys keys, String jobSchedulerId, long nextMillis,
                                      String jsonData, Map<String, Object> opts, long timestamp) {
-        return updateJobScheduler(connection, keys, jobSchedulerId, nextMillis, jsonData, opts, timestamp, null);
+        Double prevScore = connection.sync().zscore(keys.getKey("repeat"), jobSchedulerId.getBytes(StandardCharsets.UTF_8));
+        String currentJobId = prevScore != null
+                ? "repeat:" + jobSchedulerId + ":" + prevScore.longValue()
+                : "";
+        return updateJobScheduler(connection, keys, jobSchedulerId, nextMillis, jsonData, opts, timestamp, currentJobId);
     }
 
     public String updateJobScheduler(StatefulRedisConnection<String, byte[]> connection,
@@ -1303,14 +1453,22 @@ public class BullScripts {
                                  String targetKey, int pageStart, int pageEnd,
                                  String cursor, int offset, int maxIterations, boolean fetchJobs) {
         String[] redisKeys = new String[] { targetKey };
-        byte[][] args = new byte[][] {
-            String.valueOf(pageStart).getBytes(StandardCharsets.UTF_8),
-            String.valueOf(pageEnd).getBytes(StandardCharsets.UTF_8),
-            (cursor != null ? cursor : "0").getBytes(StandardCharsets.UTF_8),
-            String.valueOf(offset).getBytes(StandardCharsets.UTF_8),
-            String.valueOf(maxIterations > 0 ? maxIterations : 100).getBytes(StandardCharsets.UTF_8),
-            (fetchJobs ? "1" : "0").getBytes(StandardCharsets.UTF_8)
-        };
+        byte[][] args = fetchJobs
+            ? new byte[][] {
+                String.valueOf(pageStart).getBytes(StandardCharsets.UTF_8),
+                String.valueOf(pageEnd).getBytes(StandardCharsets.UTF_8),
+                (cursor != null ? cursor : "0").getBytes(StandardCharsets.UTF_8),
+                String.valueOf(offset).getBytes(StandardCharsets.UTF_8),
+                String.valueOf(maxIterations > 0 ? maxIterations : 100).getBytes(StandardCharsets.UTF_8),
+                ONE_BYTES
+            }
+            : new byte[][] {
+                String.valueOf(pageStart).getBytes(StandardCharsets.UTF_8),
+                String.valueOf(pageEnd).getBytes(StandardCharsets.UTF_8),
+                (cursor != null ? cursor : "0").getBytes(StandardCharsets.UTF_8),
+                String.valueOf(offset).getBytes(StandardCharsets.UTF_8),
+                String.valueOf(maxIterations > 0 ? maxIterations : 100).getBytes(StandardCharsets.UTF_8)
+            };
         Object result = scriptManager.evalBinary(connection, LuaScript.PAGINATE,
             ScriptOutputType.MULTI, redisKeys, args);
 

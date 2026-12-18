@@ -23,12 +23,12 @@ export default withMermaid(
       ['meta', { property: 'og:site_name', content: 'OxMQ' }],
       ['meta', { property: 'og:title', content: 'OxMQ - Virtual Thread-Native Distributed Queue for Java 17+ & 21' }],
       ['meta', { property: 'og:description', content: 'The modern Java alternative to BullMQ. Powered by Project Loom Virtual Threads, official BullMQ Lua scripts, native Context Isolation, and Request-Reply workflows.' }],
-      ['meta', { property: 'og:image', content: 'https://gaurav10610.github.io/oxmq/assets/oxmq-icon.png' }],
+      ['meta', { property: 'og:image', content: 'https://gaurav10610.github.io/oxmq/assets/oxmq-logo.png' }],
       ['meta', { property: 'og:url', content: 'https://gaurav10610.github.io/oxmq/' }],
-      ['meta', { name: 'twitter:card', content: 'summary' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ['meta', { name: 'twitter:title', content: 'OxMQ - Virtual Thread-Native Distributed Queue for Java 17+ & 21' }],
-      ['meta', { name: 'twitter:description', content: 'The modern Java alternative to BullMQ. Powered by Project Loom Virtual Threads, official BullMQ Lua scripts, and Spring Boot 3+.' }],
-      ['meta', { name: 'twitter:image', content: 'https://gaurav10610.github.io/oxmq/assets/oxmq-icon.png' }],
+      ['meta', { name: 'twitter:description', content: 'The modern Java alternative to BullMQ. Powered by Project Loom Virtual Threads, unmodified BullMQ v6.7.16 Lua scripts, and Spring Boot 3+.' }],
+      ['meta', { name: 'twitter:image', content: 'https://gaurav10610.github.io/oxmq/assets/oxmq-logo.png' }],
       ['script', { type: 'application/ld+json' }, JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
@@ -36,7 +36,7 @@ export default withMermaid(
         'operatingSystem': 'Cross-platform (JVM)',
         'applicationCategory': 'DeveloperApplication',
         'description': 'Virtual Thread-native distributed message queue engine for Java 17+ and 21 with 100% BullMQ wire protocol parity.',
-        'softwareVersion': '1.10.0',
+        'softwareVersion': '1.11.0',
         'license': 'https://github.com/gaurav10610/oxmq/blob/main/LICENSE',
         'url': 'https://gaurav10610.github.io/oxmq/',
         'author': {
@@ -57,9 +57,9 @@ export default withMermaid(
         { text: 'Bull-Board', link: '/interop/bull-board' },
         { text: 'Roadmap', link: '/ROADMAP' },
         {
-          text: 'v1.10.0',
+          text: 'v1.11.0',
           items: [
-            { text: 'GitHub Release', link: 'https://github.com/gaurav10610/oxmq/releases/tag/v1.10.0' },
+            { text: 'GitHub Release', link: 'https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0' },
             { text: 'GitHub Repository', link: 'https://github.com/gaurav10610/oxmq' }
           ]
         }
@@ -75,6 +75,8 @@ export default withMermaid(
             { text: 'Virtual Threads (Project Loom)', link: '/guide/virtual-threads' },
             { text: 'Context Isolation & Namespacing', link: '/guide/namespacing' },
             { text: 'Configuration Reference', link: '/guide/configuration' },
+            { text: 'Migrating from BullMQ', link: '/guide/migrating-from-bullmq' },
+            { text: 'OxMQ vs. JobRunr vs. Quartz', link: '/guide/oxmq-vs-jobrunr-quartz' },
             { text: 'Full Manual (Getting Started)', link: '/GETTING_STARTED' }
           ]
         },
@@ -119,7 +121,7 @@ export default withMermaid(
           collapsed: false,
           items: [
             { text: 'Architecture & Engine Internals', link: '/ARCHITECTURE' },
-            { text: '49 Lua Scripts Catalog', link: '/operations/lua-scripts-catalog' },
+            { text: '64 + 12 Lua Scripts Catalog', link: '/operations/lua-scripts-catalog' },
             { text: 'Redis Key Topology & Wire Format', link: '/operations/redis-topology' },
             { text: 'Memory Optimization & Tuning', link: '/operations/memory-optimization' },
             { text: 'BullMQ Wire Compatibility', link: '/interop/bullmq-wire-protocol' },
@@ -154,7 +156,7 @@ export default withMermaid(
       provider: 'local'
     },
     footer: {
-      message: 'Released under the Apache 2.0 / MIT Open-Source Licenses.',
+      message: 'OxMQ engine & extension Lua scripts: Apache 2.0. Upstream BullMQ v6.7.16 Lua scripts: MIT (unmodified).',
       copyright: 'Copyright © 2026 <a href="https://www.linkedin.com/in/gaurav-kumar-yadav-6125817a/" target="_blank" rel="noopener">Gaurav Kumar Yadav</a> & OxMQ Contributors'
     }
   }

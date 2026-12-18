@@ -31,7 +31,7 @@ flowchart TD
 ## 2. OxMQ FlowProducer DAG Execution Mechanics
 
 ### 2.1 The DAG Structure
-For every file modified or discovered, [`DriveDeltaSyncWorker.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java) constructs a 3-node dependency tree:
+For every file modified or discovered, [`DriveDeltaSyncWorker.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java) constructs a 3-node dependency tree:
 
 ```java
 // Parent Aggregator Node
@@ -80,7 +80,7 @@ flowProducer.add(parentFlow);
 
 ## 3. Pillar 1: Access Scope & Content Categorization Engine
 
-The Content Categorization Engine in [`ContentCategorizationEngine.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/engine/ContentCategorizationEngine.java) resolves raw Access Control Lists (ACLs) from Microsoft Graph into normalized governance scopes.
+The Content Categorization Engine in [`ContentCategorizationEngine.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/engine/ContentCategorizationEngine.java) resolves raw Access Control Lists (ACLs) from Microsoft Graph into normalized governance scopes.
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ flowchart TD
 
 Traditional document parsers load entire files into byte arrays in JVM heap memory before extracting text. For enterprise files (e.g. 50 MB PDFs or 100 MB datasets), parsing 50 files concurrently would require $2.5\text{ to }5\text{ GB}$ of JVM heap memory, causing GC pauses and OutOfMemory (OOM) errors.
 
-OxDoc 365 implements a **Zero-Heap Streaming Extraction Engine** in [`DocumentExtractionEngine.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/engine/DocumentExtractionEngine.java).
+OxDoc 365 implements a **Zero-Heap Streaming Extraction Engine** in [`DocumentExtractionEngine.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/engine/DocumentExtractionEngine.java).
 
 ```mermaid
 flowchart TD

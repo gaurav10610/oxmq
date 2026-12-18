@@ -10,18 +10,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /**
- * High-performance Java bridge for invoking OxMQ Extension Lua scripts.
- * Encapsulates Redis key schemas and serialization for virtual queue groups.
+ * High-performance Java bridge for invoking OxMQ Extension Lua scripts (Apache 2.0).
+ * Encapsulates Redis key schemas and serialization for virtual queue groups and batch dequeue.
  */
 public class ExtensionScripts {
 
     private final LuaScriptManager scriptManager;
     private static final byte[] EMPTY_BYTES = new byte[0];
+    private static final byte[] ZERO_BYTES = "0".getBytes(StandardCharsets.UTF_8);
     private static final byte[] DEFAULT_JSON_BYTES = "{}".getBytes(StandardCharsets.UTF_8);
 
     public ExtensionScripts(LuaScriptManager scriptManager) {
@@ -32,32 +32,49 @@ public class ExtensionScripts {
         return scriptManager;
     }
 
+    private static byte[] utf8(String value) {
+        return (value != null && !value.isEmpty()) ? value.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
+    }
+
+    private static byte[] jsonOrDefault(String value) {
+        return (value != null && !value.isEmpty()) ? value.getBytes(StandardCharsets.UTF_8) : DEFAULT_JSON_BYTES;
+    }
+
+    private static byte[] num(long value) {
+        return value == 0L ? ZERO_BYTES : String.valueOf(value).getBytes(StandardCharsets.UTF_8);
+    }
+
     /**
-     * Enqueues a job into a virtual group.
+     * Enqueues a job into a virtual group (no dedup TTL, no delay, default event trimming).
      */
     public String addGroupJob(StatefulRedisConnection<String, byte[]> connection,
                               QueueKeys keys, String customJobId, String jobName,
                               String jsonData, String optsJson, String groupId,
                               long maxSize, int priority, String deduplicationId,
                               long timestamp) {
-        String[] redisKeys = keys.getAddGroupJobKeys(groupId);
+        return addGroupJob(connection, keys, customJobId, jobName, jsonData, optsJson,
+                groupId, maxSize, priority, deduplicationId, 0L, 0L, 0L, timestamp);
+    }
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] customIdBytes = (customJobId != null && !customJobId.isEmpty()) ? customJobId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] nameBytes = (jobName != null && !jobName.isEmpty()) ? jobName.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
-        byte[] dataBytes = (jsonData != null && !jsonData.isEmpty()) ? jsonData.getBytes(StandardCharsets.UTF_8) : DEFAULT_JSON_BYTES;
-        byte[] optsBytes = (optsJson != null && !optsJson.isEmpty()) ? optsJson.getBytes(StandardCharsets.UTF_8) : DEFAULT_JSON_BYTES;
-        byte[] groupBytes = (groupId != null && !groupId.isEmpty()) ? groupId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] maxSizeBytes = String.valueOf(maxSize).getBytes(StandardCharsets.UTF_8);
-        byte[] prioBytes = String.valueOf(priority).getBytes(StandardCharsets.UTF_8);
-        byte[] dedupBytes = (deduplicationId != null && !deduplicationId.isEmpty()) ? deduplicationId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
+    /**
+     * Enqueues a job into a virtual group with full support for dedup TTL, event trimming, and delays.
+     */
+    public String addGroupJob(StatefulRedisConnection<String, byte[]> connection,
+                              QueueKeys keys, String customJobId, String jobName,
+                              String jsonData, String optsJson, String groupId,
+                              long maxSize, int priority, String deduplicationId,
+                              long deduplicationTtlMs, long maxLenEvents, long delayMs,
+                              long timestamp) {
+        String[] redisKeys = keys.getAddGroupJobKeys(groupId);
 
         try {
             Object result = scriptManager.evalBinary(connection, ExtensionLuaScript.ADD_GROUP_JOB,
                     ScriptOutputType.VALUE, redisKeys,
-                    prefixBytes, customIdBytes, nameBytes, tsBytes, dataBytes, optsBytes,
-                    groupBytes, maxSizeBytes, prioBytes, dedupBytes);
+                    keys.getPrefixBytes(), utf8(customJobId), utf8(jobName), num(timestamp),
+                    jsonOrDefault(jsonData), jsonOrDefault(optsJson), utf8(groupId),
+                    num(maxSize), num(priority), utf8(deduplicationId),
+                    num(Math.max(0L, deduplicationTtlMs)), num(Math.max(0L, maxLenEvents)),
+                    num(Math.max(0L, delayMs)));
 
             if (result instanceof byte[] b) {
                 return new String(b, StandardCharsets.UTF_8);
@@ -72,27 +89,29 @@ public class ExtensionScripts {
     }
 
     public CompletableFuture<String> addGroupJobAsync(StatefulRedisConnection<String, byte[]> connection,
-                                                               QueueKeys keys, String customJobId, String jobName,
-                                                               String jsonData, String optsJson, String groupId,
-                                                               long maxSize, int priority, String deduplicationId,
-                                                               long timestamp) {
-        String[] redisKeys = keys.getAddGroupJobKeys(groupId);
+                                                      QueueKeys keys, String customJobId, String jobName,
+                                                      String jsonData, String optsJson, String groupId,
+                                                      long maxSize, int priority, String deduplicationId,
+                                                      long timestamp) {
+        return addGroupJobAsync(connection, keys, customJobId, jobName, jsonData, optsJson,
+                groupId, maxSize, priority, deduplicationId, 0L, 0L, 0L, timestamp);
+    }
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] customIdBytes = (customJobId != null && !customJobId.isEmpty()) ? customJobId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] nameBytes = (jobName != null && !jobName.isEmpty()) ? jobName.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] tsBytes = String.valueOf(timestamp).getBytes(StandardCharsets.UTF_8);
-        byte[] dataBytes = (jsonData != null && !jsonData.isEmpty()) ? jsonData.getBytes(StandardCharsets.UTF_8) : DEFAULT_JSON_BYTES;
-        byte[] optsBytes = (optsJson != null && !optsJson.isEmpty()) ? optsJson.getBytes(StandardCharsets.UTF_8) : DEFAULT_JSON_BYTES;
-        byte[] groupBytes = (groupId != null && !groupId.isEmpty()) ? groupId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
-        byte[] maxSizeBytes = String.valueOf(maxSize).getBytes(StandardCharsets.UTF_8);
-        byte[] prioBytes = String.valueOf(priority).getBytes(StandardCharsets.UTF_8);
-        byte[] dedupBytes = (deduplicationId != null && !deduplicationId.isEmpty()) ? deduplicationId.getBytes(StandardCharsets.UTF_8) : EMPTY_BYTES;
+    public CompletableFuture<String> addGroupJobAsync(StatefulRedisConnection<String, byte[]> connection,
+                                                      QueueKeys keys, String customJobId, String jobName,
+                                                      String jsonData, String optsJson, String groupId,
+                                                      long maxSize, int priority, String deduplicationId,
+                                                      long deduplicationTtlMs, long maxLenEvents, long delayMs,
+                                                      long timestamp) {
+        String[] redisKeys = keys.getAddGroupJobKeys(groupId);
 
         return scriptManager.evalBinaryAsync(connection, ExtensionLuaScript.ADD_GROUP_JOB,
                 ScriptOutputType.VALUE, redisKeys,
-                prefixBytes, customIdBytes, nameBytes, tsBytes, dataBytes, optsBytes,
-                groupBytes, maxSizeBytes, prioBytes, dedupBytes)
+                keys.getPrefixBytes(), utf8(customJobId), utf8(jobName), num(timestamp),
+                jsonOrDefault(jsonData), jsonOrDefault(optsJson), utf8(groupId),
+                num(maxSize), num(priority), utf8(deduplicationId),
+                num(Math.max(0L, deduplicationTtlMs)), num(Math.max(0L, maxLenEvents)),
+                num(Math.max(0L, delayMs)))
                 .toCompletableFuture()
                 .handle((result, ex) -> {
                     if (ex != null) {
@@ -116,29 +135,39 @@ public class ExtensionScripts {
      * Pops the next available job across virtual groups using fair round-robin scheduling.
      */
     public List<Object> moveToActiveGroup(StatefulRedisConnection<String, byte[]> connection,
-                                         QueueKeys keys, String workerId,
-                                         long lockDurationMs, int maxGroupConcurrency,
-                                         long nowTimestamp) {
-        String[] redisKeys = keys.getMoveToActiveGroupKeys();
+                                          QueueKeys keys, String workerId,
+                                          long lockDurationMs, int maxGroupConcurrency,
+                                          long nowTimestamp) {
+        return moveToActiveGroup(connection, keys, workerId, lockDurationMs, maxGroupConcurrency, nowTimestamp, 0L);
+    }
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] workerBytes = workerId.getBytes(StandardCharsets.UTF_8);
-        byte[] lockDurBytes = String.valueOf(lockDurationMs).getBytes(StandardCharsets.UTF_8);
-        byte[] groupConcBytes = String.valueOf(maxGroupConcurrency).getBytes(StandardCharsets.UTF_8);
-        byte[] nowBytes = String.valueOf(nowTimestamp).getBytes(StandardCharsets.UTF_8);
+    public List<Object> moveToActiveGroup(StatefulRedisConnection<String, byte[]> connection,
+                                          QueueKeys keys, String workerId,
+                                          long lockDurationMs, int maxGroupConcurrency,
+                                          long nowTimestamp, long maxLenEvents) {
+        String[] redisKeys = keys.getMoveToActiveGroupKeys();
 
         return scriptManager.evalBinary(connection, ExtensionLuaScript.MOVE_TO_ACTIVE_GROUP,
                 ScriptOutputType.MULTI, redisKeys,
-                prefixBytes, workerBytes, lockDurBytes, groupConcBytes, nowBytes);
+                keys.getPrefixBytes(), utf8(workerId), num(lockDurationMs),
+                num(maxGroupConcurrency), num(nowTimestamp), num(Math.max(0L, maxLenEvents)));
     }
 
     /**
      * Pops a batch of jobs with strict Group Affinity (all jobs from the exact same group).
      */
     public List<Object> moveToActiveBatchGroup(StatefulRedisConnection<String, byte[]> connection,
-                                              QueueKeys keys, String workerId,
-                                              long lockDurationMs, int maxBatchSize,
-                                              int maxGroupConcurrency, long nowTimestamp) {
+                                               QueueKeys keys, String workerId,
+                                               long lockDurationMs, int maxBatchSize,
+                                               int maxGroupConcurrency, long nowTimestamp) {
+        return moveToActiveBatchGroup(connection, keys, workerId, lockDurationMs, maxBatchSize,
+                maxGroupConcurrency, nowTimestamp, 0L);
+    }
+
+    public List<Object> moveToActiveBatchGroup(StatefulRedisConnection<String, byte[]> connection,
+                                               QueueKeys keys, String workerId,
+                                               long lockDurationMs, int maxBatchSize,
+                                               int maxGroupConcurrency, long nowTimestamp, long maxLenEvents) {
         String[] redisKeys = new String[] {
             keys.toKey("groups:waiting"),
             keys.toKey("groups:active:count"),
@@ -146,19 +175,15 @@ public class ExtensionScripts {
             keys.toKey("groups:limited"),
             keys.toKey("groups:maxed"),
             keys.getKey("active"),
-            keys.getKey("events")
+            keys.getKey("events"),
+            keys.getKey("meta")
         };
-
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] workerBytes = workerId.getBytes(StandardCharsets.UTF_8);
-        byte[] lockDurBytes = String.valueOf(lockDurationMs).getBytes(StandardCharsets.UTF_8);
-        byte[] batchSizeBytes = String.valueOf(maxBatchSize).getBytes(StandardCharsets.UTF_8);
-        byte[] groupConcBytes = String.valueOf(maxGroupConcurrency).getBytes(StandardCharsets.UTF_8);
-        byte[] nowBytes = String.valueOf(nowTimestamp).getBytes(StandardCharsets.UTF_8);
 
         return scriptManager.evalBinary(connection, ExtensionLuaScript.MOVE_TO_ACTIVE_BATCH_GROUP,
                 ScriptOutputType.MULTI, redisKeys,
-                prefixBytes, workerBytes, lockDurBytes, batchSizeBytes, groupConcBytes, nowBytes);
+                keys.getPrefixBytes(), utf8(workerId), num(lockDurationMs),
+                num(maxBatchSize), num(maxGroupConcurrency), num(nowTimestamp),
+                num(Math.max(0L, maxLenEvents)));
     }
 
     /**
@@ -167,40 +192,39 @@ public class ExtensionScripts {
     public List<Object> moveToActiveBatch(StatefulRedisConnection<String, byte[]> connection,
                                           QueueKeys keys, String workerId, long lockDurationMs,
                                           int maxBatchSize, long nowTimestamp) {
+        return moveToActiveBatch(connection, keys, workerId, lockDurationMs, maxBatchSize, nowTimestamp, 0L);
+    }
+
+    public List<Object> moveToActiveBatch(StatefulRedisConnection<String, byte[]> connection,
+                                          QueueKeys keys, String workerId, long lockDurationMs,
+                                          int maxBatchSize, long nowTimestamp, long maxLenEvents) {
         String[] redisKeys = new String[] {
             keys.getKey("wait"),
             keys.getKey("active"),
             keys.getKey("prioritized"),
             keys.getKey("events"),
             keys.getKey("marker"),
-            keys.getKey("paused")
+            keys.getKey("paused"),
+            keys.getKey("meta"),
+            keys.getKey("limiter")
         };
-
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] workerBytes = workerId.getBytes(StandardCharsets.UTF_8);
-        byte[] lockDurBytes = String.valueOf(lockDurationMs).getBytes(StandardCharsets.UTF_8);
-        byte[] batchSizeBytes = String.valueOf(maxBatchSize).getBytes(StandardCharsets.UTF_8);
-        byte[] nowBytes = String.valueOf(nowTimestamp).getBytes(StandardCharsets.UTF_8);
 
         return scriptManager.evalBinary(connection, ExtensionLuaScript.MOVE_TO_ACTIVE_BATCH,
                 ScriptOutputType.MULTI, redisKeys,
-                prefixBytes, workerBytes, lockDurBytes, batchSizeBytes, nowBytes);
+                keys.getPrefixBytes(), utf8(workerId), num(lockDurationMs),
+                num(maxBatchSize), num(nowTimestamp), num(Math.max(0L, maxLenEvents)));
     }
 
     /**
      * Decrements the group's active count when a job finishes or fails.
      */
     public long decrementGroupActive(StatefulRedisConnection<String, byte[]> connection,
-                                    QueueKeys keys, String groupId, int maxGroupConcurrency) {
+                                     QueueKeys keys, String groupId, int maxGroupConcurrency) {
         String[] redisKeys = keys.getDecrementGroupActiveKeys();
-
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-        byte[] concBytes = String.valueOf(maxGroupConcurrency).getBytes(StandardCharsets.UTF_8);
 
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.DECREMENT_GROUP_ACTIVE,
                 ScriptOutputType.INTEGER, redisKeys,
-                prefixBytes, groupBytes, concBytes);
+                keys.getPrefixBytes(), utf8(groupId), num(maxGroupConcurrency), num(System.currentTimeMillis()));
         return result != null ? result : 0;
     }
 
@@ -211,13 +235,9 @@ public class ExtensionScripts {
                                                              QueueKeys keys, String groupId, int maxGroupConcurrency) {
         String[] redisKeys = keys.getDecrementGroupActiveKeys();
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-        byte[] concBytes = String.valueOf(maxGroupConcurrency).getBytes(StandardCharsets.UTF_8);
-
         return scriptManager.evalBinaryAsync(connection, ExtensionLuaScript.DECREMENT_GROUP_ACTIVE,
                 ScriptOutputType.INTEGER, redisKeys,
-                prefixBytes, groupBytes, concBytes)
+                keys.getPrefixBytes(), utf8(groupId), num(maxGroupConcurrency), num(System.currentTimeMillis()))
                 .toCompletableFuture()
                 .thenApply(res -> res instanceof Number n ? n.longValue() : 0L);
     }
@@ -227,16 +247,19 @@ public class ExtensionScripts {
      */
     public boolean pauseGroup(StatefulRedisConnection<String, byte[]> connection,
                               QueueKeys keys, String groupId) {
+        return pauseGroup(connection, keys, groupId, 0L);
+    }
+
+    public boolean pauseGroup(StatefulRedisConnection<String, byte[]> connection,
+                              QueueKeys keys, String groupId, long maxLenEvents) {
         String[] redisKeys = new String[] {
             keys.toKey("groups:waiting"),
             keys.toKey("groups:paused"),
             keys.getKey("events")
         };
 
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.PAUSE_GROUP,
-                ScriptOutputType.INTEGER, redisKeys, groupBytes);
+                ScriptOutputType.INTEGER, redisKeys, utf8(groupId), num(Math.max(0L, maxLenEvents)));
         return result != null && result == 1;
     }
 
@@ -245,18 +268,23 @@ public class ExtensionScripts {
      */
     public boolean resumeGroup(StatefulRedisConnection<String, byte[]> connection,
                                QueueKeys keys, String groupId) {
+        return resumeGroup(connection, keys, groupId, 0L);
+    }
+
+    public boolean resumeGroup(StatefulRedisConnection<String, byte[]> connection,
+                               QueueKeys keys, String groupId, long maxLenEvents) {
         String[] redisKeys = new String[] {
             keys.toKey("groups:waiting"),
             keys.toKey("groups:paused"),
             keys.toKey("groups:maxed"),
-            keys.getKey("events")
+            keys.getKey("events"),
+            keys.toKey("groups:limited"),
+            keys.getKey("marker")
         };
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.RESUME_GROUP,
-                ScriptOutputType.INTEGER, redisKeys, prefixBytes, groupBytes);
+                ScriptOutputType.INTEGER, redisKeys,
+                keys.getPrefixBytes(), utf8(groupId), num(System.currentTimeMillis()), num(Math.max(0L, maxLenEvents)));
         return result != null && result == 1;
     }
 
@@ -265,6 +293,11 @@ public class ExtensionScripts {
      */
     public long deleteGroup(StatefulRedisConnection<String, byte[]> connection,
                             QueueKeys keys, String groupId) {
+        return deleteGroup(connection, keys, groupId, 0L);
+    }
+
+    public long deleteGroup(StatefulRedisConnection<String, byte[]> connection,
+                            QueueKeys keys, String groupId, long maxLenEvents) {
         String[] redisKeys = new String[] {
             keys.toKey("groups:waiting"),
             keys.toKey("groups:paused"),
@@ -274,20 +307,26 @@ public class ExtensionScripts {
             keys.getKey("events")
         };
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.DELETE_GROUP,
-                ScriptOutputType.INTEGER, redisKeys, prefixBytes, groupBytes);
+                ScriptOutputType.INTEGER, redisKeys,
+                keys.getPrefixBytes(), utf8(groupId), num(Math.max(0L, maxLenEvents)));
         return result != null ? result : 0;
     }
 
     /**
-     * Sets a dynamic rate-limit duration on a virtual group with maximum jobs allowed.
-     * Mirrors BullMQ Pro's setGroupRateLimit(groupId, max, duration).
+     * Sets either an immediate cooldown ({@code maxJobs <= 0}) or a persistent windowed rate-limit
+     * rule ({@code maxJobs >= 1} jobs per {@code durationMs}) on a virtual group.
      */
     public boolean setGroupRateLimit(StatefulRedisConnection<String, byte[]> connection,
                                      QueueKeys keys, String groupId, int maxJobs, long durationMs) {
+        return setGroupRateLimit(connection, keys, groupId, maxJobs, durationMs, 0L);
+    }
+
+    public boolean setGroupRateLimit(StatefulRedisConnection<String, byte[]> connection,
+                                     QueueKeys keys, String groupId, int maxJobs, long durationMs, long maxLenEvents) {
+        if (groupId == null || groupId.isBlank() || durationMs <= 0) {
+            return false;
+        }
         String[] redisKeys = new String[] {
             keys.toKey("groups:waiting"),
             keys.toKey("groups:limited"),
@@ -296,22 +335,18 @@ public class ExtensionScripts {
         };
 
         long expireTs = System.currentTimeMillis() + durationMs;
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-        byte[] expireBytes = String.valueOf(expireTs).getBytes(StandardCharsets.UTF_8);
-        byte[] durBytes = String.valueOf(durationMs).getBytes(StandardCharsets.UTF_8);
-        byte[] maxBytes = String.valueOf(Math.max(1, maxJobs)).getBytes(StandardCharsets.UTF_8);
-
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.SET_GROUP_RATE_LIMIT,
-                ScriptOutputType.INTEGER, redisKeys, groupBytes, expireBytes, durBytes, maxBytes);
+                ScriptOutputType.INTEGER, redisKeys,
+                utf8(groupId), num(expireTs), num(durationMs), num(Math.max(0, maxJobs)), num(Math.max(0L, maxLenEvents)));
         return result != null && result == 1;
     }
 
     /**
-     * Sets a dynamic rate-limit duration on a virtual group.
+     * Applies an immediate cooldown to a virtual group (0 jobs allowed for {@code durationMs}).
      */
     public boolean setGroupRateLimit(StatefulRedisConnection<String, byte[]> connection,
                                      QueueKeys keys, String groupId, long durationMs) {
-        return setGroupRateLimit(connection, keys, groupId, 1, durationMs);
+        return setGroupRateLimit(connection, keys, groupId, 0, durationMs);
     }
 
     public record GroupEntry(String id, long count) {}
@@ -320,7 +355,7 @@ public class ExtensionScripts {
      * Retrieves groups by status ('waiting', 'limited', 'maxed', 'paused') with pagination.
      */
     public List<GroupEntry> getGroupsByStatus(StatefulRedisConnection<String, byte[]> connection,
-                                             QueueKeys keys, String status, long start, long stop) {
+                                              QueueKeys keys, String status, long start, long stop) {
         String targetKey;
         if ("waiting".equals(status)) {
             targetKey = keys.toKey("groups:waiting");
@@ -335,13 +370,9 @@ public class ExtensionScripts {
         }
 
         String[] redisKeys = new String[] { targetKey };
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] statusBytes = status.getBytes(StandardCharsets.UTF_8);
-        byte[] startBytes = String.valueOf(start).getBytes(StandardCharsets.UTF_8);
-        byte[] stopBytes = String.valueOf(stop).getBytes(StandardCharsets.UTF_8);
-
         List<Object> raw = scriptManager.evalBinary(connection, ExtensionLuaScript.GET_GROUPS_BY_STATUS,
-                ScriptOutputType.MULTI, redisKeys, prefixBytes, statusBytes, startBytes, stopBytes);
+                ScriptOutputType.MULTI, redisKeys,
+                keys.getPrefixBytes(), utf8(status), num(start), num(stop), num(System.currentTimeMillis()));
 
         if (raw == null || raw.isEmpty()) {
             return Collections.emptyList();
@@ -350,8 +381,8 @@ public class ExtensionScripts {
         List<GroupEntry> entries = new ArrayList<>();
         for (Object item : raw) {
             if (item instanceof List<?> pair && pair.size() >= 2) {
-                String id = pair.get(0) instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : pair.get(0).toString();
-                String cntStr = pair.get(1) instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : pair.get(1).toString();
+                String id = pair.get(0) instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : String.valueOf(pair.get(0));
+                String cntStr = pair.get(1) instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : String.valueOf(pair.get(1));
                 long count = 0;
                 try {
                     count = Long.parseLong(cntStr);
@@ -363,21 +394,18 @@ public class ExtensionScripts {
     }
 
     /**
-     * Retrieves a paginated list of job IDs for a group.
+     * Retrieves a paginated list of job IDs for a group in execution order (prioritized first, then FIFO).
      */
     public List<String> getGroupJobs(StatefulRedisConnection<String, byte[]> connection,
-                                    QueueKeys keys, String groupId, long start, long stop) {
+                                     QueueKeys keys, String groupId, long start, long stop) {
         String[] redisKeys = new String[] {
             keys.toKey("groups:" + groupId),
             keys.toKey("groups:" + groupId + ":prioritized")
         };
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] startBytes = String.valueOf(start).getBytes(StandardCharsets.UTF_8);
-        byte[] stopBytes = String.valueOf(stop).getBytes(StandardCharsets.UTF_8);
-
         List<Object> raw = scriptManager.evalBinary(connection, ExtensionLuaScript.GET_GROUP_JOBS,
-                ScriptOutputType.MULTI, redisKeys, prefixBytes, startBytes, stopBytes);
+                ScriptOutputType.MULTI, redisKeys,
+                keys.getPrefixBytes(), num(start), num(stop));
 
         if (raw == null || raw.isEmpty()) {
             return Collections.emptyList();
@@ -397,12 +425,6 @@ public class ExtensionScripts {
     /**
      * Self-heals and repairs a desynchronized virtual group stuck in groups:maxed,
      * or repairs all maxed groups if groupId is null/empty.
-     *
-     * @param connection Redis binary connection
-     * @param keys queue keys helper
-     * @param groupId virtual group identifier, or null/empty for all maxed groups
-     * @param defaultGroupConcurrency default group concurrency cap
-     * @return number of repaired groups
      */
     public int repairGroup(StatefulRedisConnection<String, byte[]> connection,
                            QueueKeys keys, String groupId, int defaultGroupConcurrency) {
@@ -415,12 +437,9 @@ public class ExtensionScripts {
             keys.getKey("active")
         };
 
-        byte[] prefixBytes = keys.getPrefixBytes();
-        byte[] groupBytes = (groupId != null ? groupId : "").getBytes(StandardCharsets.UTF_8);
-        byte[] concurrencyBytes = String.valueOf(defaultGroupConcurrency).getBytes(StandardCharsets.UTF_8);
-
         Long result = scriptManager.evalBinary(connection, ExtensionLuaScript.REPAIR_GROUP,
-                ScriptOutputType.INTEGER, redisKeys, prefixBytes, groupBytes, concurrencyBytes);
+                ScriptOutputType.INTEGER, redisKeys,
+                keys.getPrefixBytes(), utf8(groupId), num(defaultGroupConcurrency), num(System.currentTimeMillis()));
 
         return result != null ? result.intValue() : 0;
     }

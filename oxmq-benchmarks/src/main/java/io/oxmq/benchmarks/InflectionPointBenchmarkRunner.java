@@ -30,6 +30,15 @@ import org.slf4j.LoggerFactory;
 public class InflectionPointBenchmarkRunner {
 
     private static final String REDIS_URI = System.getProperty("redis.uri", "redis://localhost:6379");
+    private static final boolean ALLOW_FLUSH_DB = Boolean.getBoolean("oxmq.benchmark.allowFlushDb");
+
+    private static void flushIfAllowed(StatefulRedisConnection<String, String> connection) {
+        if (!ALLOW_FLUSH_DB) {
+            throw new IllegalStateException(
+                    "Refusing to run FLUSHDB on " + REDIS_URI + ". Pass -Doxmq.benchmark.allowFlushDb=true against a dedicated Redis instance.");
+        }
+        connection.sync().flushdb();
+    }
     private static final DecimalFormat NUM_FMT = new DecimalFormat("#,##0");
     private static final DecimalFormat DEC_FMT = new DecimalFormat("#,##0.00");
     private static final ThreadMXBean THREAD_BEAN = ManagementFactory.getThreadMXBean();
@@ -179,7 +188,7 @@ public class InflectionPointBenchmarkRunner {
 
     private static void runWarmup(RedisClient redisClient, StatefulRedisConnection<String, String> connection) throws Exception {
         System.out.print("Executing warmup run... ");
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         OxmqQueue<String> queue = OxmqQueue.<String>builder().name("warmup-q").redisClient(redisClient).build();
         for (int i = 0; i < 100; i++) {
             queue.add("task", "val-" + i);
@@ -195,7 +204,7 @@ public class InflectionPointBenchmarkRunner {
         latch.await(10, TimeUnit.SECONDS);
         worker.close();
         queue.close();
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(100);
         System.out.println("Warmup done.\n");
@@ -207,7 +216,7 @@ public class InflectionPointBenchmarkRunner {
             int totalJobs,
             int concurrency
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(100);
 
@@ -257,7 +266,7 @@ public class InflectionPointBenchmarkRunner {
         queue.close();
         long peakHeap = getJvmUsedMemoryMb();
         boolean verified = processed.get() == totalJobs;
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
 
         return new ConcurrencyResult(concurrency, totalJobs, execMs, throughput, peakThreads, peakHeap, verified);
     }
@@ -269,7 +278,7 @@ public class InflectionPointBenchmarkRunner {
             int concurrency,
             int simulatedIoMs
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(100);
 
@@ -323,7 +332,7 @@ public class InflectionPointBenchmarkRunner {
         queue.close();
         long peakHeap = getJvmUsedMemoryMb();
         boolean verified = processed.get() == totalJobs;
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
 
         return new ConcurrencyResult(concurrency, totalJobs, execMs, throughput, peakThreads, peakHeap, verified);
     }
@@ -334,7 +343,7 @@ public class InflectionPointBenchmarkRunner {
             int childCount,
             int workerConcurrency
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(100);
 
@@ -401,7 +410,7 @@ public class InflectionPointBenchmarkRunner {
         parentWorker.close();
         long peakHeap = getJvmUsedMemoryMb();
         boolean verified = completed && childrenDone.get() == childCount && aggregated.size() == childCount;
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
 
         return new DagScaleResult(childCount, totalNodes, enqMs, enqRate, execMs, resolutionRate, memDelta, bytesPerNode, peakHeap, verified);
     }
@@ -412,7 +421,7 @@ public class InflectionPointBenchmarkRunner {
             int totalJobs,
             int batchSize
     ) throws Exception {
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
         System.gc();
         Thread.sleep(100);
 
@@ -454,7 +463,7 @@ public class InflectionPointBenchmarkRunner {
         worker.close();
         queue.close();
         boolean verified = completed && jobsDone.get() == totalJobs;
-        connection.sync().flushdb();
+        flushIfAllowed(connection);
 
         return new BatchScaleResult(batchSize, totalJobs, batchesDone.get(), execMs, throughput, verified);
     }

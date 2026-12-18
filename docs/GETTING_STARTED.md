@@ -198,6 +198,7 @@ OxMQ natively serializes Java 17/21 `record` and POJO classes to JSON.
 import io.oxmq.OxmqQueue;
 import io.oxmq.model.Job;
 import io.oxmq.model.JobOptions;
+import io.oxmq.model.KeepJobs;
 import java.time.Duration;
 
 // 1. Define your payload (Java 17/21 Records natively supported)
@@ -260,7 +261,8 @@ try {
 }
 
 // Or Asynchronous / Reactive (CompletableFuture)
-CompletableFuture<Object> future = job.waitUntilFinishedAsync(queueEvents, Duration.ofSeconds(30));
+CompletableFuture<Object> future = job.waitUntilFinishedAsync(queueEvents)
+        .orTimeout(30, TimeUnit.SECONDS);
 future.thenAccept(output -> System.out.println("Async result: " + output));
 ```
 
@@ -410,10 +412,8 @@ oxmq:
   metrics-enabled: true
   max-len-events: 10000    # Bounds Redis event stream
   default-job-options:     # Automatic queue retention
-    remove-on-complete:
-      count: 1000          # Keep last 1,000 completed jobs
-    remove-on-fail:
-      count: 5000          # Keep last 5,000 failed jobs
+    remove-on-complete-count: 1000         # Keep last 1,000 completed jobs
+    remove-on-fail-count: 5000             # Keep last 5,000 failed jobs
 ```
 
 ### Application Code

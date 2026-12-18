@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # 1. Redis 7 Storage Engine
   redis:

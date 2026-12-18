@@ -10,7 +10,7 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
 
   oxdoc-redis-exporter:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.67.0
     container_name: oxdoc-redis-exporter
     restart: unless-stopped
     ports:
@@ -44,7 +44,7 @@ services:
       - oxdoc-redis
 
   oxdoc-prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v2.52.0
     container_name: oxdoc-prometheus
     restart: unless-stopped
     ports:
@@ -55,7 +55,7 @@ services:
       - "host.docker.internal:host-gateway"
 
   oxdoc-grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:10.4.2
     container_name: oxdoc-grafana
     restart: unless-stopped
     ports:

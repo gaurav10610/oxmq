@@ -9,8 +9,10 @@
     -1 - Missing key
 ]]
 local rcall = redis.call
+
 if rcall("EXISTS", KEYS[1]) == 1 then
   rcall("HMSET", KEYS[1], "stacktrace", ARGV[1], "failedReason", ARGV[2])
+
   return 0
 else
   return -1

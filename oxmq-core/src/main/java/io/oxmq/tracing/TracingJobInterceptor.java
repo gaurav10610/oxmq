@@ -35,8 +35,11 @@ public class TracingJobInterceptor implements JobInterceptor {
         this.recordJobLog = recordJobLog;
     }
 
+    private final ThreadLocal<String[]> previousMdc = new ThreadLocal<>();
+
     @Override
     public InterceptorDecision beforeProcess(Job<?> job) {
+        previousMdc.set(new String[]{MDC.get(traceIdKey), MDC.get(spanIdKey)});
         TraceContext ctx = job.getTraceContext();
         if (ctx != null) {
             MDC.put(traceIdKey, ctx.traceId());
@@ -50,16 +53,26 @@ public class TracingJobInterceptor implements JobInterceptor {
         return InterceptorDecision.proceed();
     }
 
+    private void restoreMdc() {
+        String[] prev = previousMdc.get();
+        previousMdc.remove();
+        if (prev != null) {
+            if (prev[0] != null) MDC.put(traceIdKey, prev[0]); else MDC.remove(traceIdKey);
+            if (prev[1] != null) MDC.put(spanIdKey, prev[1]); else MDC.remove(spanIdKey);
+        } else {
+            MDC.remove(traceIdKey);
+            MDC.remove(spanIdKey);
+        }
+    }
+
     @Override
     public void afterProcess(Job<?> job, Object result, Duration executionDuration) {
-        MDC.remove(traceIdKey);
-        MDC.remove(spanIdKey);
+        restoreMdc();
     }
 
     @Override
     public ErrorDecision onError(Job<?> job, Throwable error, Duration duration) {
-        MDC.remove(traceIdKey);
-        MDC.remove(spanIdKey);
+        restoreMdc();
         return ErrorDecision.bubbleUp();
     }
 }

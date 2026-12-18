@@ -268,9 +268,12 @@ public class OxmqWorker<T> implements Worker<T> {
                         childOptsMap.put("parent", childParentObj);
 
                         String childQueueName = child.getQueueName() != null ? child.getQueueName() : queueName;
-                        io.oxmq.client.QueueKeys childKeys = childQueueName.equals(queueName)
+                        String childPrefix = child.getPrefix() != null && !child.getPrefix().isBlank()
+                                ? child.getPrefix()
+                                : queueKeys.getPrefix();
+                        io.oxmq.client.QueueKeys childKeys = (childQueueName.equals(queueName) && childPrefix.equals(queueKeys.getPrefix()))
                                 ? queueKeys
-                                : new io.oxmq.client.QueueKeys(queueKeys.getPrefix(), childQueueName);
+                                : new io.oxmq.client.QueueKeys(childPrefix, childQueueName);
                         String childData = serializer.serialize(child.getData());
                         long nowTs = System.currentTimeMillis();
                         String customJobId = childOpts.getJobId() != null ? childOpts.getJobId() : "";
@@ -286,6 +289,9 @@ public class OxmqWorker<T> implements Worker<T> {
 
                     int moveRes = bullScripts.moveToWaitingChildren(binConn, queueKeys, jobId, workerId, "", System.currentTimeMillis());
                     log.debug("Moved parent job {} to waiting-children: result code {}", jobId, moveRes);
+                    if (moveRes < 0) {
+                        throw new IllegalStateException("moveToWaitingChildren failed for job " + jobId + " with code " + moveRes);
+                    }
                     if (moveRes == 1) {
                         bullScripts.moveJobFromActiveToWait(binConn, queueKeys, jobId, workerId);
                         log.debug("All child dependencies already completed; moved parent job {} back to wait", jobId);
@@ -358,48 +364,112 @@ public class OxmqWorker<T> implements Worker<T> {
         return new Builder<>();
     }
 
+    private final Object lifecycleLock = new Object();
+
     @Override
-    public synchronized void start() {
-        if (running.compareAndSet(false, true)) {
-            log.info("Starting OxMQ Worker [{}] for queue '{}' with concurrency {} (Virtual Threads: {})",
-                    workerId, queueName, concurrency, useVirtualThreads);
+    public void start() {
+        boolean shouldSubscribe = false;
+        synchronized (lifecycleLock) {
+            if (running.compareAndSet(false, true)) {
+                log.info("Starting OxMQ Worker [{}] for queue '{}' with concurrency {} (Virtual Threads: {})",
+                        workerId, queueName, concurrency, useVirtualThreads);
 
-            if (this.dispatcherExecutor == null) {
-                if (this.customExecutor != null) {
-                    this.dispatcherExecutor = this.customExecutor;
-                } else {
-                    this.dispatcherExecutor = DispatcherExecutorFactory.createExecutor(useVirtualThreads, "oxmq-worker-task-" + queueName);
+                if (this.dispatcherExecutor == null) {
+                    if (this.customExecutor != null) {
+                        this.dispatcherExecutor = this.customExecutor;
+                    } else {
+                        this.dispatcherExecutor = DispatcherExecutorFactory.createExecutor(useVirtualThreads, "oxmq-worker-task-" + queueName);
+                    }
                 }
+
+                this.lockExtender = new LockExtender(connectionManager.getBinaryConnection(), bullScripts,
+                        queueKeys, workerId, lockDurationMs);
+
+                this.timeoutWatchdog = io.oxmq.watchdog.WatchdogScheduler.timeoutScheduler();
+
+                this.stalledJobSentinel = new StalledJobSentinel(connectionManager.getBinaryConnection(),
+                        bullScripts, queueKeys, metrics, lockDurationMs, maxStalledCount);
+
+                this.pollerThread = new Thread(this::pollLoop, "oxmq-poller-" + queueName);
+                this.pollerThread.setDaemon(true);
+                this.pollerThread.start();
+                shouldSubscribe = true;
             }
-
-            this.lockExtender = new LockExtender(connectionManager.getBinaryConnection(), bullScripts,
-                    queueKeys, workerId, lockDurationMs);
-
-            this.timeoutWatchdog = io.oxmq.watchdog.WatchdogScheduler.sharedScheduler();
-
-            this.stalledJobSentinel = new StalledJobSentinel(connectionManager.getBinaryConnection(),
-                    bullScripts, queueKeys, metrics, lockDurationMs, maxStalledCount);
-
-            this.pollerThread = new Thread(this::pollLoop, "oxmq-poller-" + queueName);
-            this.pollerThread.setDaemon(true);
-            this.pollerThread.start();
-
+        }
+        if (shouldSubscribe) {
             startControlListener();
         }
     }
 
+    static String encodeCancelMessage(String jobId, String reason) {
+        String safeReason = reason != null ? reason : "Cluster cancellation requested";
+        return "CANCEL_LEN:" + jobId.length() + ":" + jobId + ":" + safeReason;
+    }
+
+    static String[] decodeCancelMessage(String message) {
+        if (message == null) return null;
+        if (message.startsWith("CANCEL_LEN:")) {
+            int lenStart = "CANCEL_LEN:".length();
+            int lenEnd = message.indexOf(':', lenStart);
+            if (lenEnd <= lenStart) return null;
+            try {
+                int jobIdLen = Integer.parseInt(message.substring(lenStart, lenEnd));
+                int idStart = lenEnd + 1;
+                if (jobIdLen < 0 || idStart + jobIdLen > message.length()) return null;
+                String jobId = message.substring(idStart, idStart + jobIdLen);
+                String reason = (idStart + jobIdLen + 1 <= message.length() && message.charAt(idStart + jobIdLen) == ':')
+                        ? message.substring(idStart + jobIdLen + 1)
+                        : "Cluster cancellation requested";
+                return new String[]{jobId, reason};
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        if (message.startsWith("CANCEL:")) {
+            String[] parts = message.split(":", 3);
+            if (parts.length >= 2) {
+                return new String[]{parts[1], parts.length >= 3 ? parts[2] : "Cluster cancellation requested"};
+            }
+        }
+        return null;
+    }
+
+    static boolean isEmptyJobResult(List<Object> rawResult) {
+        if (rawResult == null || rawResult.size() < 2 || rawResult.get(1) == null) {
+            return true;
+        }
+        Object idObj = rawResult.get(1);
+        String id = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
+        return id.isEmpty() || "0".equals(id);
+    }
+
+    static boolean isMoveToFinishedSuccess(Object scriptResult) {
+        if (scriptResult == null) {
+            return true;
+        }
+        if (scriptResult instanceof Number n) {
+            return n.longValue() >= 0;
+        }
+        if (scriptResult instanceof List<?> list && !list.isEmpty()) {
+            Object first = list.get(0);
+            if (first instanceof Number n) {
+                return n.longValue() >= 0;
+            }
+        }
+        return true;
+    }
+
     private void startControlListener() {
         try {
-            this.controlPubSubConn = connectionManager.getPubSubConnection();
+            String controlChannel = queueKeys.toKey("control");
             this.controlListener = new io.lettuce.core.pubsub.RedisPubSubAdapter<>() {
                 @Override
                 public void message(String channel, String message) {
-                    if (channel != null && channel.equals(queueKeys.toKey("control"))
-                            && message != null && message.startsWith("CANCEL:")) {
-                        String[] parts = message.split(":", 3);
-                        if (parts.length >= 2) {
-                            String targetJobId = parts[1];
-                            String cancelReason = parts.length >= 3 ? parts[2] : "Cluster cancellation requested";
+                    if (channel != null && channel.equals(controlChannel) && message != null) {
+                        String[] decoded = decodeCancelMessage(message);
+                        if (decoded != null) {
+                            String targetJobId = decoded[0];
+                            String cancelReason = decoded[1];
                             if (isJobActive(targetJobId)) {
                                 log.info("Received cluster-wide CANCEL for active job [id: {}] on queue {}: {}",
                                         targetJobId, queueName, cancelReason);
@@ -409,9 +479,8 @@ public class OxmqWorker<T> implements Worker<T> {
                     }
                 }
             };
-            this.controlPubSubConn.addListener(this.controlListener);
-            this.controlPubSubConn.sync().subscribe(queueKeys.toKey("control"));
-            log.debug("OxMQ Worker [{}] subscribed to control channel {}", workerId, queueKeys.toKey("control"));
+            connectionManager.subscribeChannel(controlChannel, this.controlListener);
+            log.debug("OxMQ Worker [{}] subscribed to control channel {}", workerId, controlChannel);
         } catch (Exception e) {
             log.warn("Failed to subscribe to control channel for queue {}: {}", queueName, e.getMessage());
         }
@@ -451,18 +520,18 @@ public class OxmqWorker<T> implements Worker<T> {
                     if (groupConcurrency > 0) {
                         rawResult = extensionScripts.moveToActiveGroup(pollerConn, queueKeys, workerId,
                                 lockDurationMs, groupConcurrency, now);
-                        if (rawResult == null || rawResult.size() < 2 || rawResult.get(1) == null
-                                || "0".equals(rawResult.get(1).toString()) || "".equals(rawResult.get(1).toString())) {
-                            rawResult = bullScripts.moveToActive(pollerConn, queueKeys, defaultWorkerOptsBytes, now);
+                        if (isEmptyJobResult(rawResult)) {
+                            List<Object> stdResult = bullScripts.moveToActive(pollerConn, queueKeys, defaultWorkerOptsBytes, now);
+                            if (!isEmptyJobResult(stdResult) || rawResult == null) {
+                                rawResult = stdResult;
+                            }
                         }
                     } else {
                         rawResult = bullScripts.moveToActive(pollerConn, queueKeys, defaultWorkerOptsBytes, now);
-                        if (rawResult == null || rawResult.size() < 2 || rawResult.get(1) == null
-                                || "0".equals(rawResult.get(1).toString()) || "".equals(rawResult.get(1).toString())) {
+                        if (isEmptyJobResult(rawResult)) {
                             List<Object> groupResult = extensionScripts.moveToActiveGroup(pollerConn, queueKeys, workerId,
                                     lockDurationMs, groupConcurrency, now);
-                            if (groupResult != null && groupResult.size() >= 2 && groupResult.get(1) != null
-                                    && !"0".equals(groupResult.get(1).toString()) && !"".equals(groupResult.get(1).toString())) {
+                            if (!isEmptyJobResult(groupResult)) {
                                 rawResult = groupResult;
                             }
                         }
@@ -474,14 +543,19 @@ public class OxmqWorker<T> implements Worker<T> {
                         continue;
                     }
 
-                    Object idObj = rawResult.get(1);
-                    String jobId = idObj instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : idObj.toString();
+                    String jobId = toUtf8String(rawResult.get(1));
 
                     if (jobId == null || jobId.isEmpty() || "0".equals(jobId)) {
                         long expireTime = rawResult.size() > 2 && rawResult.get(2) instanceof Number n ? n.longValue() : 0L;
+                        long nextDelayTs = rawResult.size() > 3 && rawResult.get(3) instanceof Number n ? n.longValue() : 0L;
+                        long sleepMs = expireTime;
+                        if (nextDelayTs > now) {
+                            long untilNext = nextDelayTs - now;
+                            sleepMs = sleepMs > 0 ? Math.min(sleepMs, untilNext) : untilNext;
+                        }
                         emitDrained();
-                        if (expireTime > 0) {
-                            TimeUnit.MILLISECONDS.sleep(Math.min(expireTime, pollIntervalMs));
+                        if (sleepMs > 0) {
+                            TimeUnit.MILLISECONDS.sleep(Math.max(1L, Math.min(sleepMs, 1000L)));
                         } else {
                             waitForMarkerOrSleep(pollerConn);
                         }
@@ -546,11 +620,13 @@ public class OxmqWorker<T> implements Worker<T> {
                 ? job.getOpts().getJobTimeoutMs()
                 : (jobTimeoutsMs.containsKey(job.getName()) ? jobTimeoutsMs.get(job.getName()) : defaultJobTimeoutMs);
 
+        java.util.concurrent.atomic.AtomicBoolean timedOut = new java.util.concurrent.atomic.AtomicBoolean(false);
         java.util.concurrent.ScheduledFuture<?> timeoutFuture = null;
         if (effectiveTimeoutMs > 0 && timeoutWatchdog != null && !timeoutWatchdog.isShutdown()) {
             final Thread jobThread = Thread.currentThread();
             timeoutFuture = timeoutWatchdog.schedule(() -> {
                 if (activeExecutions.containsKey(job.getId())) {
+                    timedOut.set(true);
                     String timeoutReason = "Job execution timed out after " + effectiveTimeoutMs + " ms";
                     log.warn("Job {} [id: {}] timed out after {} ms on queue {}",
                             job.getName(), job.getId(), effectiveTimeoutMs, queueName);
@@ -624,10 +700,14 @@ public class OxmqWorker<T> implements Worker<T> {
             String reason = job.getCancelReason() != null ? job.getCancelReason() : (ie.getMessage() != null ? ie.getMessage() : "Job cancelled");
             job.setCancelled(true, reason);
             Throwable finalError = ie;
-            if (reason.toLowerCase().contains("timed out") || ie instanceof io.oxmq.exception.JobTimeoutException) {
+            if (timedOut.get() || ie instanceof io.oxmq.exception.JobTimeoutException) {
                 finalError = new io.oxmq.exception.JobTimeoutException(reason, Duration.ofMillis(effectiveTimeoutMs));
             }
-            failJob(job, finalError, duration, decrementGroupOnce);
+            try {
+                failJob(job, finalError, duration, decrementGroupOnce, timedOut.get());
+            } catch (Throwable failErr) {
+                log.error("Failed to record cancellation/timeout for job {} on queue {}: {}", job.getId(), queueName, failErr.getMessage(), failErr);
+            }
             metrics.recordJobFailed(queueName, job.getGroupKey(), duration, finalError.getClass().getSimpleName());
             log.info("Job {} [id: {}] was cancelled on queue {}: {}", job.getName(), job.getId(), queueName, reason);
         } catch (io.oxmq.exception.RateLimitException rle) {
@@ -651,7 +731,7 @@ public class OxmqWorker<T> implements Worker<T> {
             Duration duration = Duration.ofNanos(durationNanos);
 
             Throwable finalError = t;
-            if (job.isCancelled() && job.getCancelReason() != null && job.getCancelReason().toLowerCase().contains("timed out")) {
+            if (timedOut.get() && !(finalError instanceof io.oxmq.exception.JobTimeoutException)) {
                 finalError = new io.oxmq.exception.JobTimeoutException(job.getCancelReason(), Duration.ofMillis(effectiveTimeoutMs));
             }
 
@@ -675,7 +755,11 @@ public class OxmqWorker<T> implements Worker<T> {
             }
 
             if (!handledByInterceptor) {
-                failJob(job, finalError, duration, decrementGroupOnce);
+                try {
+                    failJob(job, finalError, duration, decrementGroupOnce, timedOut.get());
+                } catch (Throwable failErr) {
+                    log.error("Failed to record job failure for job {} on queue {}: {}", job.getId(), queueName, failErr.getMessage(), failErr);
+                }
                 metrics.recordJobFailed(queueName, job.getGroupKey(), duration, finalError.getClass().getSimpleName());
                 log.warn("Job {} [id: {}] failed on queue {}: {}", job.getName(), job.getId(), queueName, finalError.toString(), finalError);
             }
@@ -734,24 +818,24 @@ public class OxmqWorker<T> implements Worker<T> {
             public void onNext(Object item) {
                 lastItemRef.set(item);
                 if (item instanceof Number num) {
-                    try {
-                        job.updateProgress(num.intValue());
-                    } catch (Exception e) {
-                        log.debug("Failed to update progress from reactive emission for job {}: {}", job.getId(), e.getMessage());
-                    }
-                } else if (item != null) {
-                    try {
-                        if (item instanceof CharSequence seq) {
+                    int val = num.intValue();
+                    if (val >= 0 && val <= 100 && dispatcherExecutor != null && !dispatcherExecutor.isShutdown()) {
+                        dispatcherExecutor.execute(() -> {
                             try {
-                                int p = Integer.parseInt(seq.toString().trim());
-                                job.updateProgress(p);
-                                return;
-                            } catch (NumberFormatException ignored) {}
-                        }
-                        job.updateProgress(job.getProgress(), item);
-                    } catch (Exception e) {
-                        log.debug("Failed to checkpoint reactive payload for job {}: {}", job.getId(), e.getMessage());
+                                job.updateProgress(val);
+                            } catch (Exception e) {
+                                log.debug("Failed to update progress from reactive emission for job {}: {}", job.getId(), e.getMessage());
+                            }
+                        });
                     }
+                } else if (item instanceof io.oxmq.model.JobProgress jp && dispatcherExecutor != null && !dispatcherExecutor.isShutdown()) {
+                    dispatcherExecutor.execute(() -> {
+                        try {
+                            job.updateProgress(jp.percentage(), jp.payload());
+                        } catch (Exception e) {
+                            log.debug("Failed to update progress from JobProgress emission for job {}: {}", job.getId(), e.getMessage());
+                        }
+                    });
                 }
             }
 
@@ -790,8 +874,14 @@ public class OxmqWorker<T> implements Worker<T> {
     private void completeJob(Job<T> job, Object result, Duration duration, Runnable decrementGroupOnce) {
         String serializedResult = serializer.serialize(result);
         JobOptions opts = job.getOpts();
-        bullScripts.moveToFinished(connectionManager.getBinaryConnection(), queueKeys, job.getId(),
-                serializedResult, "returnvalue", "completed", workerId, false, opts != null ? opts.toMap() : Map.of());
+        Object moveRes = bullScripts.moveToFinished(connectionManager.getBinaryConnection(), queueKeys, job.getId(),
+                serializedResult, "returnvalue", "completed", workerId, false, opts != null ? opts.toMap() : Map.of(), (int) lockDurationMs);
+
+        if (!isMoveToFinishedSuccess(moveRes)) {
+            log.warn("moveToFinished (completed) rejected for job {} on queue {} (result: {}); skipping completion events/metrics",
+                    job.getId(), queueName, moveRes);
+            return;
+        }
 
         if (decrementGroupOnce != null) {
             decrementGroupOnce.run();
@@ -816,6 +906,7 @@ public class OxmqWorker<T> implements Worker<T> {
         Map.entry("attemptsStarted", "attemptsStarted"),
         Map.entry("ats", "attemptsStarted"),
         Map.entry("processedOn", "processedOn"),
+        Map.entry("pro", "processedOn"),
         Map.entry("finishedOn", "finishedOn"),
         Map.entry("returnvalue", "returnvalue"),
         Map.entry("failedReason", "failedReason"),
@@ -827,10 +918,14 @@ public class OxmqWorker<T> implements Worker<T> {
         Map.entry("groupKey", "groupKey"),
         Map.entry("gid", "groupKey"),
         Map.entry("deid", "deid"),
-        Map.entry("pb", "parentKey")
+        Map.entry("pb", "processedBy")
     );
 
     private void failJob(Job<T> job, Throwable error, Duration duration, Runnable decrementGroupOnce) {
+        failJob(job, error, duration, decrementGroupOnce, false);
+    }
+
+    private void failJob(Job<T> job, Throwable error, Duration duration, Runnable decrementGroupOnce, boolean timedOut) {
         StringWriter sw = new StringWriter();
         error.printStackTrace(new PrintWriter(sw));
         String stackTrace = sw.toString();
@@ -838,8 +933,7 @@ public class OxmqWorker<T> implements Worker<T> {
             stackTrace = stackTrace.substring(0, MAX_FAILED_REASON_LENGTH) + "\n[... stack trace truncated for memory optimization ...]";
         }
 
-        boolean isTimeout = (error instanceof io.oxmq.exception.JobTimeoutException) ||
-                            (job.getCancelReason() != null && job.getCancelReason().toLowerCase().contains("timed out"));
+        boolean isTimeout = timedOut || (error instanceof io.oxmq.exception.JobTimeoutException);
 
         boolean isUnrecoverable = (error instanceof UnrecoverableError) ||
                                   (error.getCause() instanceof UnrecoverableError) ||
@@ -855,6 +949,7 @@ public class OxmqWorker<T> implements Worker<T> {
         JobOptions opts = job.getOpts();
         int maxAttempts = opts != null && opts.getAttempts() > 0 ? opts.getAttempts() : 1;
         int currentAttempts = job.getAttemptsMade() + 1;
+        job.setAttemptsMade(currentAttempts);
 
         String failedReasonValue;
         if (isTimeout) {
@@ -889,6 +984,9 @@ public class OxmqWorker<T> implements Worker<T> {
                 if (customFn != null) {
                     Duration d = customFn.calculateDelay(currentAttempts, error, job);
                     delayMs = d != null ? Math.max(0, d.toMillis()) : 0;
+                } else {
+                    log.warn("No custom backoff strategy registered for name '{}' on queue {}; defaulting to 0 ms delay",
+                            custom.name(), queueName);
                 }
             } else if (backoff != null) {
                 delayMs = backoff.calculateDelayMs(currentAttempts);
@@ -911,15 +1009,23 @@ public class OxmqWorker<T> implements Worker<T> {
             }
         }
 
-        try {
-            bullScripts.saveStacktrace(connectionManager.getBinaryConnection(), queueKeys,
-                    job.getId(), serializer.serialize(List.of(stackTrace)), failedReasonValue);
-        } catch (Exception e) {
-            log.warn("Failed to persist stacktrace for job {}: {}", job.getId(), e.getMessage());
+        boolean removeOnFailImmediately = opts != null && opts.isRemoveOnFail()
+                && opts.getKeepFailedJobs() == null;
+        if (!removeOnFailImmediately) {
+            try {
+                bullScripts.saveStacktrace(connectionManager.getBinaryConnection(), queueKeys,
+                        job.getId(), serializer.serialize(List.of(stackTrace)), failedReasonValue);
+            } catch (Exception e) {
+                log.warn("Failed to persist stacktrace for job {}: {}", job.getId(), e.getMessage());
+            }
         }
 
-        bullScripts.moveToFinished(connectionManager.getBinaryConnection(), queueKeys, job.getId(),
-                failedReasonValue, "failedReason", "failed", workerId, false, opts != null ? opts.toMap() : Map.of());
+        Object moveRes = bullScripts.moveToFinished(connectionManager.getBinaryConnection(), queueKeys, job.getId(),
+                failedReasonValue, "failedReason", "failed", workerId, false, opts != null ? opts.toMap() : Map.of(), (int) lockDurationMs);
+        if (!isMoveToFinishedSuccess(moveRes)) {
+            log.warn("moveToFinished (failed) rejected for job {} on queue {} (result: {})", job.getId(), queueName, moveRes);
+            return;
+        }
         emitFailed(job, error);
     }
 
@@ -997,84 +1103,6 @@ public class OxmqWorker<T> implements Worker<T> {
         return job;
     }
 
-    private Job<T> buildJobFromFields(String jobId, Map<String, String> fields) {
-        String jobName = fields.getOrDefault("name", "unnamed");
-        String dataStr = fields.get("data");
-        String optsStr = fields.get("opts");
-        String attemptsStr = fields.get("attemptsMade");
-        if (attemptsStr == null) {
-            attemptsStr = fields.get("atm");
-        }
-        String attemptsStartedStr = fields.get("attemptsStarted");
-        if (attemptsStartedStr == null) {
-            attemptsStartedStr = fields.get("ats");
-        }
-        String timestampStr = fields.get("timestamp");
-        String parentKeyStr = fields.get("parentKey");
-
-        T data = payloadClass != null ? serializer.deserialize(dataStr, payloadClass) : (T) dataStr;
-        JobOptions opts = (optsStr == null || optsStr.isBlank() || "{}".equals(optsStr))
-                ? JobOptions.defaults()
-                : serializer.deserialize(optsStr, JobOptions.class);
-
-        Job<T> job = new Job<>(jobId, jobName, data, opts);
-        job.setQueueName(queueName);
-        String groupKeyStr = fields.get("groupKey");
-        if (groupKeyStr == null) {
-            groupKeyStr = fields.get("gid");
-        }
-        if (groupKeyStr != null && !groupKeyStr.isBlank()) {
-            job.setGroupKey(groupKeyStr);
-        } else if (opts != null && opts.getGroup() != null && opts.getGroup().getId() != null) {
-            job.setGroupKey(opts.getGroup().getId());
-        }
-        if (attemptsStr != null) {
-            try { job.setAttemptsMade(Integer.parseInt(attemptsStr)); } catch (NumberFormatException ignored) {}
-        }
-        if (attemptsStartedStr != null) {
-            try { job.setAttemptsStarted(Integer.parseInt(attemptsStartedStr)); } catch (NumberFormatException ignored) {}
-        }
-        if (timestampStr != null) {
-            try {
-                long ts = Long.parseLong(timestampStr);
-                job.setTimestamp(ts);
-                long waitTimeMs = System.currentTimeMillis() - ts;
-                metrics.recordJobWaitTime(queueName, Duration.ofMillis(Math.max(0, waitTimeMs)));
-            } catch (NumberFormatException ignored) {}
-        }
-        if (parentKeyStr != null) job.setParentKey(parentKeyStr);
-        String checkpointStr = fields.get("checkpoint");
-        String checkpointStepStr = fields.get("checkpoint_step");
-        if (checkpointStr != null) job.setCheckpointJson(checkpointStr);
-        if (checkpointStepStr != null) job.setCheckpointStep(checkpointStepStr);
-        String rjkStr = fields.get("repeatJobKey");
-        if (rjkStr == null) {
-            rjkStr = fields.get("rjk");
-        }
-        if (rjkStr != null && !rjkStr.isBlank()) {
-            job.setRepeatJobKey(rjkStr);
-        }
-
-        job.setContext(workerJobContext);
-        return job;
-    }
-
-    private Map<String, String> parseHashFields(List<?> flatList) {
-        if (flatList == null || flatList.isEmpty()) {
-            return Map.of();
-        }
-        int expectedEntries = flatList.size() / 2;
-        Map<String, String> map = new HashMap<>(Math.max(8, (int) (expectedEntries / 0.75f) + 1));
-        for (int i = 0; i < flatList.size() - 1; i += 2) {
-            String canonicalKey = matchCanonicalKey(flatList.get(i));
-            if (canonicalKey != null) {
-                String val = toUtf8String(flatList.get(i + 1));
-                map.put(canonicalKey, val);
-            }
-        }
-        return map;
-    }
-
     static String matchCanonicalKey(Object obj) {
         if (obj instanceof byte[] b) {
             return matchCanonicalBytes(b);
@@ -1086,13 +1114,14 @@ public class OxmqWorker<T> implements Worker<T> {
         int len = b.length;
         switch (len) {
             case 2:
-                if (b[0] == 'p' && b[1] == 'b') return "parentKey";
+                if (b[0] == 'p' && b[1] == 'b') return "processedBy";
                 break;
             case 3:
                 if (b[0] == 'r' && b[1] == 'j' && b[2] == 'k') return "repeatJobKey";
                 if (b[0] == 'a' && b[1] == 't' && b[2] == 's') return "attemptsStarted";
                 if (b[0] == 'a' && b[1] == 't' && b[2] == 'm') return "attemptsMade";
                 if (b[0] == 'g' && b[1] == 'i' && b[2] == 'd') return "groupKey";
+                if (b[0] == 'p' && b[1] == 'r' && b[2] == 'o') return "processedOn";
                 break;
             case 4:
                 if (b[0] == 'n' && b[1] == 'a' && b[2] == 'm' && b[3] == 'e') return "name";
@@ -1271,7 +1300,7 @@ public class OxmqWorker<T> implements Worker<T> {
      * @return true if rate limit was applied
      */
     public boolean rateLimitGroup(String groupId, Duration duration) {
-        return rateLimitGroup(groupId, 1, duration);
+        return rateLimitGroup(groupId, 0, duration);
     }
 
     /**
@@ -1448,8 +1477,14 @@ public class OxmqWorker<T> implements Worker<T> {
         if (running.compareAndSet(true, false)) {
             log.info("Shutting down OxMQ Worker [{}] for queue {} (drain timeout: {} ms)", workerId, queueName, drainTimeoutMs);
 
-            if (pollerThread != null) {
-                pollerThread.interrupt();
+            Thread pThread = pollerThread;
+            if (pThread != null) {
+                pThread.interrupt();
+                try {
+                    pThread.join(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
 
             if (stalledJobSentinel != null) {
@@ -1473,19 +1508,15 @@ public class OxmqWorker<T> implements Worker<T> {
                 lockExtender.close();
             }
 
-            if (controlPubSubConn != null) {
-                try {
-                    controlPubSubConn.sync().unsubscribe(queueKeys.toKey("control"));
-                    if (controlListener != null) {
-                        controlPubSubConn.removeListener(controlListener);
-                    }
-                } catch (Exception ignored) {}
+            if (controlListener != null) {
+                connectionManager.unsubscribeChannel(queueKeys.toKey("control"), controlListener);
+                controlListener = null;
             }
 
-            if (ownsConnectionManager && connectionManager != null) {
-                connectionManager.close();
-            }
             log.info("OxMQ Worker [{}] stopped.", workerId);
+        }
+        if (ownsConnectionManager && connectionManager != null && !connectionManager.isClosed()) {
+            connectionManager.close();
         }
     }
 

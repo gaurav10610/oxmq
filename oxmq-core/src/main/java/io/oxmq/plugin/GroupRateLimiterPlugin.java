@@ -97,6 +97,24 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
         return new Builder();
     }
 
+    private long currentBucket() {
+        long windowMs = Math.max(1000L, windowDuration.toMillis());
+        return Instant.now().toEpochMilli() / windowMs;
+    }
+
+    private int resolveSafeLimit(String groupKey) {
+        if (groupKey == null || groupKey.isBlank()) {
+            return 0;
+        }
+        try {
+            Integer resolved = limitResolver.apply(groupKey);
+            return resolved != null ? resolved : 0;
+        } catch (Exception e) {
+            log.warn("Failed resolving limit for group [{}]: {}", groupKey, e.getMessage());
+            return 0;
+        }
+    }
+
     @Override
     public InterceptorDecision beforeProcess(Job<?> job) {
         String groupKey;
@@ -111,12 +129,12 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
             return InterceptorDecision.proceed();
         }
 
-        int limit = limitResolver.apply(groupKey);
+        int limit = resolveSafeLimit(groupKey);
         if (limit <= 0) {
             return InterceptorDecision.proceed();
         }
 
-        long epochBucket = Instant.now().getEpochSecond();
+        long epochBucket = currentBucket();
         String redisKey = keyPrefix + ":" + groupKey + ":" + epochBucket;
 
         try {
@@ -130,8 +148,12 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
                     currentUsage = sync.evalsha(INCR_EXPIRE_SCRIPT_SHA, io.lettuce.core.ScriptOutputType.INTEGER,
                             redisKeys, windowTtlSecondsString);
                 } catch (RedisException ex) {
-                    currentUsage = sync.eval(INCR_EXPIRE_SCRIPT, io.lettuce.core.ScriptOutputType.INTEGER,
-                            redisKeys, windowTtlSecondsString);
+                    if (ex.getMessage() != null && ex.getMessage().contains("NOSCRIPT")) {
+                        currentUsage = sync.eval(INCR_EXPIRE_SCRIPT, io.lettuce.core.ScriptOutputType.INTEGER,
+                                redisKeys, windowTtlSecondsString);
+                    } else {
+                        throw ex;
+                    }
                 }
             } else {
                 currentUsage = sync.eval(INCR_EXPIRE_SCRIPT, io.lettuce.core.ScriptOutputType.INTEGER,
@@ -165,7 +187,7 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
 
     public int getCurrentUsage(String groupKey) {
         if (groupKey == null || groupKey.isBlank()) return 0;
-        long epochBucket = Instant.now().getEpochSecond();
+        long epochBucket = currentBucket();
         String redisKey = keyPrefix + ":" + groupKey + ":" + epochBucket;
         try {
             String val = connectionManager.getCommandConnection().sync().get(redisKey);
@@ -176,13 +198,13 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
     }
 
     public int getRemainingTokens(String groupKey) {
-        int limit = limitResolver.apply(groupKey);
+        int limit = resolveSafeLimit(groupKey);
         int usage = getCurrentUsage(groupKey);
         return Math.max(0, limit - usage);
     }
 
     public double getRemainingHeadroomPercent(String groupKey) {
-        int limit = limitResolver.apply(groupKey);
+        int limit = resolveSafeLimit(groupKey);
         if (limit <= 0) return 100.0;
         int remaining = getRemainingTokens(groupKey);
         return Math.round(((double) remaining / limit) * 1000.0) / 10.0;
@@ -194,7 +216,7 @@ public class GroupRateLimiterPlugin implements JobInterceptor {
     }
 
     public int getLimit(String groupKey) {
-        return limitResolver.apply(groupKey);
+        return resolveSafeLimit(groupKey);
     }
 
     public static class Builder {

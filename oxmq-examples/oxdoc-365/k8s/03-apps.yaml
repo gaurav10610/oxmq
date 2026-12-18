@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: mock-server
-          image: oxmq/mock-office365-server:1.7.0
+          image: oxmq/mock-office365-server:1.11.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
@@ -75,7 +75,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: oxdoc-engine
-          image: oxmq/oxdoc-365:1.7.0
+          image: oxmq/oxdoc-365:1.11.0
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

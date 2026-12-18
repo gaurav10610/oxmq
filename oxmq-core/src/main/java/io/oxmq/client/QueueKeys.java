@@ -68,7 +68,7 @@ public class QueueKeys {
     public QueueKeys(String prefix, String queueName, boolean useHashTag) {
         this.prefix = resolvePrefix(prefix);
         this.queueName = queueName;
-        if (useHashTag || isClusterHashTagEnabled()) {
+        if (useHashTag) {
             if (this.prefix.contains("{") || (this.queueName != null && this.queueName.contains("{"))) {
                 this.qualifiedName = this.prefix + ":" + this.queueName;
             } else {
@@ -111,7 +111,7 @@ public class QueueKeys {
             "", "active", "wait", "waiting-children", "paused", "completed",
             "failed", "delayed", "repeat", "stalled", "limiter", "prioritized",
             "id", "stalled-check", "meta", "pc", "events", "marker", "de",
-            "groups:waiting", "groups:active:count", "groups:paused", "groups:limited", "groups:maxed", "groups:active"
+            "groups:waiting", "groups:active:count", "groups:paused", "groups:limited", "groups:maxed", "groups:active", "groups:delayed"
         };
         for (String type : types) {
             keyMap.put(type, toKey(type));
@@ -178,13 +178,15 @@ public class QueueKeys {
             getKey("groups:limited"),
             getKey("groups:maxed"),
             getKey("active"),
-            getKey("events")
+            getKey("events"),
+            getKey("meta")
         };
         this.decrementGroupActiveKeys = new String[] {
             getKey("groups:waiting"),
             getKey("groups:active:count"),
             getKey("groups:maxed"),
-            getKey("groups:paused")
+            getKey("groups:paused"),
+            getKey("groups:limited")
         };
         this.moveJobFromActiveToWaitKeys = new String[] {
             getKey("active"),

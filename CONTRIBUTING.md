@@ -8,7 +8,7 @@ We welcome bug fixes, performance optimizations, documentation improvements, new
 
 ## 🧭 Code of Conduct
 
-All contributors and participants agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). Please report unacceptable behavior to security@oxmq.io or via repository maintainers.
+All contributors and participants agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). Please report unacceptable behavior privately to the repository maintainer via GitHub.
 
 ---
 

@@ -468,7 +468,7 @@ All rate limiting, circuit breaking, and quota yielding are powered natively by 
 
 In high-scale enterprise crawls, ingestion crawlers can flood Redis with tens of thousands of extraction jobs. Relying on Redis `maxmemory` eviction policies causes **catastrophic data loss** (evicting active job records and queue sets), while `noeviction` throws OOM errors that crash worker threads.
 
-OxDoc 365 implements an application-layer, zero-data-loss **Strict 200 MB Memory Ceiling** managed by [`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
+OxDoc 365 implements an application-layer, zero-data-loss **Strict 200 MB Memory Ceiling** managed by [`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
 
 ```mermaid
 stateDiagram-v2
@@ -564,7 +564,7 @@ OxDoc 365 delegates rate limiting and checkpointing natively to **`oxmq-core`**:
 2. **`CheckpointStatePlugin`**: Persists delta query tokens in Redis hash `oxmq:checkpoint:m365-delta-sync`. Automatically injects the cursor via thread-local context and commits tokens on job completion via `CheckpointSupplier`.
 
 ### 9.10 Kubernetes Production Deployment & Disaster Recovery
-- **Kubernetes Specs (`k8s/`)**: Production manifests in [`oxmq-examples/oxdoc-365/k8s/`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/k8s/) with HTTP health probes (`/actuator/health/liveness`, `/readiness`), `preStop` hook sleep 10s, and `terminationGracePeriodSeconds: 45`.
+- **Kubernetes Specs (`k8s/`)**: Production manifests in [`oxmq-examples/oxdoc-365/k8s/`](https://github.com/gaurav10610/oxmq/tree/main/oxmq-examples/oxdoc-365/k8s/) with HTTP health probes (`/actuator/health/liveness`, `/readiness`), `preStop` hook sleep 10s, and `terminationGracePeriodSeconds: 45`.
 - **System Metrics Dashboard (`oxmq-system-metrics.json`)**: Pre-provisioned Grafana dashboard tracking isolated JVM Heap memory pools (Eden, Survivor, Old Gen), Non-Heap/Metaspace, CPU, HikariCP pools, and adaptive capacity gauges.
 - **Disaster Recovery Benchmark (`run_multi_tenant_resilience_test.sh`)**: Executed from a 100% clean Docker wipe across all 5 tiers (231,000 files) with injected 429/503 storms, abrupt Redis crash/restart, and pod SIGTERM with checkpoint recovery:
   - **Results**: Zero duplicate scans, peak JVM Heap: **106.4 MB**.

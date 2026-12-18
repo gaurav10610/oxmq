@@ -43,7 +43,8 @@ public class InvoiceController {
 
     @PostMapping("/invoices")
     public ResponseEntity<Map<String, Object>> submitInvoice(@RequestBody InvoiceRequest request) {
-        TraceContext ctx = TraceContext.fromMdc() != null ? TraceContext.fromMdc().createChildSpan() : TraceContext.generateNew();
+        TraceContext mdcTrace = TraceContext.fromMdc();
+        TraceContext ctx = mdcTrace != null ? mdcTrace.createChildSpan() : TraceContext.generateNew();
         JobOptions opts = JobOptions.builder().traceparent(ctx.asTraceparent()).build();
         Job<InvoiceRequest> job = oxmqTemplate.send(invoiceQueue, "process-invoice", request, opts);
         return ResponseEntity.ok(Map.of(
@@ -57,9 +58,10 @@ public class InvoiceController {
 
     @PostMapping("/audit/bulk")
     public ResponseEntity<Map<String, Object>> submitAuditBatch(@RequestBody List<AuditLogEvent> events) {
-        for (AuditLogEvent event : events) {
-            oxmqTemplate.send(auditQueue, "audit-entry", event);
-        }
+        List<io.oxmq.model.JobRequest<AuditLogEvent>> requests = events.stream()
+                .map(event -> io.oxmq.model.JobRequest.of("audit-entry", event))
+                .toList();
+        oxmqTemplate.sendBulk(auditQueue, requests);
         return ResponseEntity.ok(Map.of(
                 "count", events.size(),
                 "queue", auditQueue,

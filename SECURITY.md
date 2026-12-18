@@ -10,8 +10,9 @@ We provide security updates for the following versions:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+| 1.11.x  | :white_check_mark: |
+| 1.10.x  | Security fixes only |
+| < 1.10  | :x:                |
 
 ---
 
@@ -19,8 +20,7 @@ We provide security updates for the following versions:
 
 If you discover a potential security vulnerability in OxMQ, **please do not disclose it publicly in GitHub Issues or Discussions.**
 
-Instead, report vulnerabilities privately by emailing:
-📧 **security@oxmq.io** or by creating a confidential GitHub Security Advisory in the repository.
+Instead, report vulnerabilities privately by creating a confidential **[GitHub Security Advisory](https://github.com/gaurav10610/oxmq/security/advisories/new)** in this repository.
 
 ### What to include in your report:
 1. Description of the vulnerability and its potential impact.

@@ -1,6 +1,10 @@
 # BullMQ Lua Scripts Attribution & License
 
-The Lua scripts in this directory are adapted directly from **[BullMQ](https://github.com/taskforcesh/bullmq)**, an open-source project by **[Taskforce.sh](https://taskforce.sh)** and the BullMQ community.
+The 64 command scripts in this directory (`*.lua`) and the 72 helper scripts in `includes/` are copied **byte-for-byte unmodified** from official **[BullMQ](https://github.com/taskforcesh/bullmq)** releases (current version recorded in [`BULLMQ_VERSION`](BULLMQ_VERSION); checksums in [`BULLMQ_LUA_SHA256SUMS`](BULLMQ_LUA_SHA256SUMS)) by **[Taskforce.sh](https://taskforce.sh)** and the BullMQ community.
+
+- **Zero modifications policy**: Upstream BullMQ scripts in `lua/` and `lua/includes/` are never edited directly. `LuaScriptManager` resolves `--- @include "..."` directives at load time.
+- **Sync & verify**: Run `./scripts/sync-bullmq-lua.sh <version>` to upgrade to a new BullMQ release, or `./scripts/sync-bullmq-lua.sh --verify` to verify byte-for-byte parity.
+- **OxMQ extensions**: Custom OxMQ extension scripts (Apache 2.0) live separately in [`extensions/`](extensions/OXMQ_EXTENSION_SCRIPTS.md).
 
 BullMQ is licensed under the **MIT License**:
 

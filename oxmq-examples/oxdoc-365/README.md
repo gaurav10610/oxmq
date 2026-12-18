@@ -2,7 +2,7 @@
 ### High-Scale Multi-Tenant Knowledge Indexing Powered by OxMQ & Java 17 LTS
 
 <p align="center">
-  <a href="https://github.com/gaurav10610/oxmq"><img src="https://img.shields.io/badge/Powered%20By-OxMQ%20v1.8.0-blue.svg" alt="Powered By OxMQ"></a>
+  <a href="https://github.com/gaurav10610/oxmq"><img src="https://img.shields.io/badge/Powered%20By-OxMQ%20v1.11.0-blue.svg" alt="Powered By OxMQ"></a>
   <a href="https://openjdk.org/projects/jdk/17/"><img src="https://img.shields.io/badge/Java-17%2B%20LTS-orange.svg" alt="Java 17 LTS"></a>
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-3.3.0-brightgreen.svg" alt="Spring Boot 3"></a>
   <a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-7%20Alpine-red.svg" alt="Redis 7"></a>
@@ -184,14 +184,14 @@ OxDoc 365 partitions processing into 5 domain-specialized queues with dedicated 
 
 ## 4. Native OxMQ Enterprise Plugins Adoption
 
-By leveraging native OxMQ plugins configured in [`OxDocPluginConfiguration.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/config/OxDocPluginConfiguration.java), workers contain **zero boilerplate** rate-limiting, retry, or circuit-breaking code:
+By leveraging native OxMQ plugins configured in [`OxDocPluginConfiguration.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/config/OxDocPluginConfiguration.java), workers contain **zero boilerplate** rate-limiting, retry, or circuit-breaking code:
 
 1. **`AdaptiveRateLimiterPlugin`**: Dynamically adjusts capacity via AIMD ($L_{t+1} = \max(L_{\min}, \lfloor L_t \times 0.5 \rfloor)$ on 429/503 faults; $L_{t+1} = \min(L_{\max}, L_t + 25)$ on clean windows), locks against oscillation for 60s, and synchronizes limits across pods via Redis hash `oxdoc:adaptive:limits`.
 2. **`CheckpointStatePlugin`**: Persists delta query tokens in Redis hash `oxdoc:checkpoint:drives`. Recovers delta tokens across pod restarts and auto-commits cursors to PostgreSQL.
 3. **`GroupRateLimiterPlugin`**: Enforces strict token-bucket rate limits per tenant group key ($25 - 250\text{ RUs/s}$).
 4. **`RateLimitSentinelPlugin`**: Locks tenant cooldowns cluster-wide upon encountering HTTP 429 `Retry-After: N`, preemptively deferring parallel jobs without network requests.
 5. **`PriorityQuotaGovernorPlugin`**: Defers low-priority background sweeps (Priority 10) when capacity headroom drops below 25%, strictly reserving quota for real-time webhook events (Priority 1).
-6. **`JobInterceptor` Backpressure Admission Gate**: Interrogates [`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) before executing delta continuation queries. If memory or queue backlog thresholds are exceeded, non-destructively postpones jobs via `InterceptorDecision.delay(delayMs, true)` (`skipAttempt = true`).
+6. **`JobInterceptor` Backpressure Admission Gate**: Interrogates [`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java) before executing delta continuation queries. If memory or queue backlog thresholds are exceeded, non-destructively postpones jobs via `InterceptorDecision.delay(delayMs, true)` (`skipAttempt = true`).
 7. **Native Debounce & Deduplication**: Dispatches webhook invalidations using OxMQ's built-in `debounce(Duration.ofSeconds(15))` and `deduplication()` on `JobOptions`, eliminating custom tracking maps and memory leaks.
 
 ---
@@ -200,7 +200,7 @@ By leveraging native OxMQ plugins configured in [`OxDocPluginConfiguration.java`
 
 In enterprise document pipelines processing tens of thousands of files across dozens of libraries, unconstrained crawling can flood Redis with tens of thousands of extraction jobs, driving Redis memory to hundreds of megabytes. Relying on Redis-level `maxmemory` eviction policies causes **severe data loss** (arbitrarily evicting queue keys and active job records), while `noeviction` throws OOM errors that crash worker threads.
 
-OxDoc 365 implements an application-layer, zero-data-loss **Strict 200 MB Memory Ceiling** managed by [`BackpressureService.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
+OxDoc 365 implements an application-layer, zero-data-loss **Strict 200 MB Memory Ceiling** managed by [`BackpressureService.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
 
 ```mermaid
 stateDiagram-v2
@@ -234,7 +234,7 @@ To prevent rapid flapping between normal ingestion and throttled pacing:
   $$M_{\text{used}} \le 0.60 \times M_{\text{ceiling}} = 120.0\text{ MB} \quad \text{AND} \quad B_{\text{downstream}} \le 10,000\text{ jobs}$$
 
 ### 5.3 Zero-Data-Loss Pacing Mechanics
-* When `PACING` is active, [`DriveDeltaSyncWorker`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java) processes the current delta page, updates the `@odata.deltaLink` token in PostgreSQL and [`CheckpointStatePlugin`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/plugin/CheckpointStatePlugin.java), and yields the next continuation request via `delay(Duration.ofMillis(2500))`.
+* When `PACING` is active, [`DriveDeltaSyncWorker`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/queue/DriveDeltaSyncWorker.java) processes the current delta page, updates the `@odata.deltaLink` token in PostgreSQL and [`CheckpointStatePlugin`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/plugin/CheckpointStatePlugin.java), and yields the next continuation request via `delay(Duration.ofMillis(2500))`.
 * **Retry Safety:** Jobs are postponed using BullMQ's native `moveToDelayed(2500ms, skipAttempt=true)`, ensuring zero retry attempts are consumed.
 * **Priority 1 Forward Scan Bypass:** Urgent user uploads (webhooks) carry `ProcessingOrigin.FORWARD` (Priority 1) and bypass backpressure pacing entirely, maintaining sub-second real-time indexing SLAs.
 
@@ -338,7 +338,7 @@ Streams file bytes via direct Azure Blob SAS URLs (`@microsoft.graph.downloadUrl
 
 ## 10. Kubernetes Production Specifications (`k8s/`)
 
-Production Kubernetes manifests are authored under [`k8s/`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/k8s/):
+Production Kubernetes manifests are authored under [`k8s/`](https://github.com/gaurav10610/oxmq/tree/main/oxmq-examples/oxdoc-365/k8s/):
 * **`k8s/01-base-config.yaml`**: Namespace `oxdoc-system`, ConfigMaps, and Secrets.
 * **`k8s/02-infrastructure.yaml`**: StatefulSets for Redis 7 and PostgreSQL 16 with PersistentVolumeClaims.
 * **`k8s/03-apps.yaml`**: Deployment `oxdoc-365` (2 replicas):
@@ -350,7 +350,7 @@ Production Kubernetes manifests are authored under [`k8s/`](file:///Users/gaurav
 
 ## 11. Dual Grafana Observability Dashboards
 
-Provisioned under [`docker/grafana/dashboards/`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/docker/grafana/dashboards/):
+Provisioned under [`docker/grafana/dashboards/`](https://github.com/gaurav10610/oxmq/tree/main/oxmq-examples/oxdoc-365/docker/grafana/dashboards/):
 1. **Queue Operations Dashboard (`oxmq-overview.json`)**:
    - Queue depths (Active, Waiting, Delayed, Completed) stacked across all 5 queues.
    - Throughput velocity ($jobs/\text{sec}$), latency percentiles (p50, p95, p99), and rate-limit yields.

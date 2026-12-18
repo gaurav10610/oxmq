@@ -1,130 +1,143 @@
-# Lua Scripts Catalog (49 Official BullMQ Scripts)
+# Lua Scripts Catalog (64 BullMQ v6.7.16 + 12 OxMQ Extensions)
 
-OxMQ executes the complete suite of **49 official BullMQ Lua scripts** directly inside Redis. This architecture guarantees single-roundtrip ACID atomicity without complex distributed two-phase commits.
+OxMQ executes **64 unmodified upstream BullMQ v6.7.16 command scripts** (plus **72 unmodified shared `includes/*.lua` modules**, 136 upstream files total) alongside **12 Apache 2.0 OxMQ extension scripts** isolated under `lua/extensions/`.
+
+This gives OxMQ single-roundtrip ACID atomicity in Redis while keeping upstream BullMQ parity syncs effortless via [`scripts/sync-bullmq-lua.sh`](https://github.com/gaurav10610/oxmq/blob/main/scripts/sync-bullmq-lua.sh) and SHA-256 integrity checks (`BULLMQ_LUA_SHA256SUMS`).
 
 ---
 
 ## Why Lua Scripts in Redis?
 
-1. **Strict Atomicity**: Redis executes Lua scripts as a single atomic unit. No other command can execute concurrently while a script runs, eliminating race conditions when claiming jobs or extending locks.
-2. **Minimal Network Overhead**: Instead of transferring entire payloads back and forth between Java and Redis to check timestamps or dependencies, the logic runs directly in the Redis memory engine.
-3. **`EVALSHA` Caching**: OxMQ precomputes and caches the SHA-1 digest of each script. After the initial execution, subsequent calls execute `EVALSHA <sha1>`, transmitting only a 40-character hash over the wire.
+1. **Strict Atomicity**: Redis executes each Lua script as a single atomic unit with zero interleaving commands, preventing races during job claiming, lock extension, deduplication, and DAG dependency transitions.
+2. **Minimal Network Overhead**: Complex state checks happen directly inside Redis memory rather than bouncing across multiple Java ↔ Redis roundtrips.
+3. **`EVALSHA` Caching & Automatic `--- @include` Resolution**: `LuaScriptManager` recursively expands BullMQ `--- @include "..."` directives at load time (with per-script deduplication and path-traversal protection), caches SHA-1 digests, and falls back gracefully on `NOSCRIPT`.
 
 ---
 
-## Categorized Script Inventory
+## 1. Upstream BullMQ v6.7.16 Command Scripts (Unmodified, MIT)
 
-### 1. Job Creation & Enqueueing
-| Script Name | Purpose |
+All 64 files in `oxmq-core/src/main/resources/lua/` are copied **byte-for-byte unmodified** from `bullmq@6.7.16` (`package/dist/cjs/commands`). The exact filename suffix (`-N.lua`) matches the number of `KEYS[]` arguments expected by Redis.
+
+### Job Creation & Enqueueing
+| Script | Purpose |
 | :--- | :--- |
-| `addStandardJob-9.lua` | Atomically adds a standard FIFO/LIFO job to the `wait` queue, handles deduplication buffer, and emits stream event. |
-| `addDelayedJob-6.lua` | Pushes a delayed job into the `delayed` sorted set scored by execution timestamp. |
-| `addPrioritizedJob-9.lua` | Adds a job into the priority sorted set (`pc` / prioritized set) scored by priority value. |
-| `addParentJob-6.lua` | Adds a parent node in a DAG workflow and places it in `waiting-children`. |
-| `addChildren-4.lua` | Enqueues multiple dependent child jobs and links them to their parent's dependency counter. |
+| `addStandardJob-9.lua` | Atomically enqueues a standard FIFO/LIFO job, supports deduplication / `keepLastIfActive`, and emits events. |
+| `addDelayedJob-6.lua` | Inserts a delayed job into the `delayed` ZSET scored by execution timestamp. |
+| `addPrioritizedJob-9.lua` | Inserts a prioritized job using BullMQ's `getPriorityScore` (`priority * 2^32 + counter`). |
+| `addParentJob-6.lua` | Inserts a parent job in `waiting-children` with optional `deferParentRelease`. |
 
-### 2. Worker Lifecycle & Execution
-| Script Name | Purpose |
+### Worker Lifecycle, Retries & Finished Transitions
+| Script | Purpose |
 | :--- | :--- |
-| `moveToActive-11.lua` | Claims a waiting job, acquires the worker lock, updates `processedOn`, and enters `active`. |
-| `moveToFinished-14.lua` | Completes or fails an active job, stores return value or error stack trace, triggers parent DAG checks, and auto-requeues buffered `keepLastIfActive` deduplicated jobs. |
-| `moveToDelayed-11.lua` | Moves an active or waiting job to delayed set (supports `skipAttempt: true` for zero-penalty postponement via `DelayedException`). |
-| `moveToWaitingChildren-5.lua` | Moves a job to `waiting-children` when it spawns or awaits child tasks. |
-| `moveJobFromActiveToWait-2.lua` | Moves an in-flight active job back to `wait` (e.g. upon worker yield or shutdown). |
-| `saveStacktrace-1.lua` | Appends a diagnostic failure stack trace directly to the job hash. |
-| `retryJob-11.lua` | Moves a failed job with remaining attempts into the `delayed` set with calculated backoff. |
-| `reprocessJob-9.lua` | Re-queues a failed or completed job back into `wait`, preserving priority ordering in priority zset. |
-| `moveJobsToWait-8.lua` | Bulk-moves failed/completed jobs back to `wait` and automatically re-attaches child jobs to parent `:dependencies`. |
+| `moveToActive-11.lua` | Claims the next eligible job (promoting delayed jobs & honoring rate limit / concurrency), acquires lock, sets `ats`/`pb`/`pro`. |
+| `moveToFinished-14.lua` | Completes or fails an active job, applies `KeepJobs` retention, triggers parent DAG progression, handles `keepLastIfActive`, and optionally fetches the next job. |
+| `moveToDelayed-11.lua` | Moves an active/waiting job to `delayed` (supports `skipAttempt: true` for rate-limit/backpressure yielding). |
+| `moveToWaitingChildren-7.lua` | Moves an active job to `waiting-children` when waiting on dynamic or static child tasks. |
+| `moveJobFromActiveToWait-9.lua` | Returns an active job back to `wait` (e.g. graceful shutdown or yield). |
+| `releaseParentIfNoPendingDependencies-2.lua` | BullMQ v6.7+ race-free parent release check after inserting child trees with `deferParentRelease=true`. |
+| `saveStacktrace-1.lua` | Persists failure stacktrace / `failedReason` on the job hash. |
+| `retryJob-11.lua` | Re-enqueues an active job for retry or moves it back to wait/prioritized. |
+| `reprocessJob-9.lua` | Moves a failed or completed job back to `wait` / `prioritized` with configurable `attemptsMade`/`attemptsStarted` resets. |
+| `moveJobsToWait-8.lua` | Bulk-moves jobs from ZSET states (`failed`, `completed`, `delayed`, `waiting-children`) back to `wait`, re-attaching child dependencies. |
 
-### 3. Lock Watchdog & Stalled Recovery
-| Script Name | Purpose |
+### Lock Watchdog & Stalled Recovery
+| Script | Purpose |
 | :--- | :--- |
-| `extendLock-2.lua` | Heartbeat command that extends the lock TTL of an active job while the worker is healthy. |
-| `extendLocks-1.lua` | Bulk lock extension for multiple active jobs. |
-| `moveStalledJobsToWait-9.lua` | Identifies orphaned jobs whose locks expired and moves them back to `wait`. |
-| `releaseLock-1.lua` | Explicitly releases a worker lock token. |
+| `extendLock-2.lua` | Extends lock TTL for one active job owned by the worker token. |
+| `extendLocks-1.lua` | Batch-extends locks for multiple active jobs in one roundtrip. |
+| `moveStalledJobsToWait-9.lua` | Detects expired active locks and recovers stalled jobs back to `wait` (or fails after `maxStalledCount`). |
+| `releaseLock-1.lua` | Releases a worker lock token if still owned. |
 
-### 4. In-Flight Job Operations & DAG Management
-| Script Name | Purpose |
+### Job Inspection, Mutation & DAG Dependencies
+| Script | Purpose |
 | :--- | :--- |
-| `promote-9.lua` | Promotes a delayed job immediately to the waiting queue. |
-| `changeDelay-4.lua` | Dynamically reschedules the delay timestamp of a delayed job. |
-| `changePriority-7.lua` | Changes the priority score of a waiting or prioritized job. |
-| `removeJob-2.lua` | Safely removes a job and optionally cascade-deletes child dependencies. |
-| `updateData-1.lua` | Mutates the payload data of an existing job in-place. |
-| `updateProgress-3.lua` | Atomically updates progress percentage and emits a stream progress event. |
-| `addLog-2.lua` | Appends a diagnostic log entry to the job's log list. |
-| `getDependencyCounts-4.lua` | Returns detailed counts of processed, unprocessed, failed, and ignored dependencies. |
-| `removeChildDependency-1.lua` | Unlinks a child dependency from a parent job. |
-| `removeUnprocessedChildren-2.lua` | Removes unstarted children of a parent DAG job. |
+| `promote-9.lua` | Promotes a delayed job immediately into `wait` / `prioritized`. |
+| `changeDelay-4.lua` | Reschedules a delayed job's target timestamp. |
+| `changePriority-7.lua` | Updates a job's priority score and repositions it atomically. |
+| `removeJob-2.lua` | Removes a job hash and associated sets (optionally cascading to children). |
+| `updateData-1.lua` | Updates the JSON payload of an existing job. |
+| `updateProgress-3.lua` | Updates job progress and publishes a `progress` event to the queue stream. |
+| `addLog-2.lua` | Appends a log row to the job's bounded log list. |
+| `getDependencyCounts-4.lua` | Counts `processed`, `unprocessed`, `failed`, and `ignored` dependencies. |
+| `removeChildDependency-1.lua` | Detaches a child dependency from its parent. |
+| `removeUnprocessedChildren-2.lua` | Deletes unprocessed child dependencies of a parent job. |
 
-### 5. Queue Administration & Housekeeping
-| Script Name | Purpose |
+### Queue Administration, Counts & Telemetry
+| Script | Purpose |
 | :--- | :--- |
-| `pause-7.lua` | Pauses or resumes the queue cluster-wide with metadata tracking. |
-| `drain-5.lua` | Drains waiting and optionally delayed jobs from the queue. |
-| `cleanJobsInSet-3.lua` | Purges expired completed or failed jobs older than a grace period. |
-| `obliterate-2.lua` | Permanently destroys the queue and all its Redis keys. |
-| `getState-8.lua` / `getStateV2-8.lua` | Queries the exact state of a job across all 8 Redis sets. |
-| `getCounts-1.lua` | Returns count breakdown across all states (`waiting`, `active`, `delayed`, `failed`, etc.). |
-| `getCountsPerPriority-2.lua` | Returns count breakdown partitioned by priority levels. |
-| `getRanges-1.lua` | Fetches ranges of job IDs across multiple states in one roundtrip. |
-| `getJobs-4.lua` | Fetches full job definitions and hashes across specified state sets with range offsets. |
-| `getMetrics-1.lua` | Retrieves historical queue metrics (completed/failed count time series). |
-| `getRateLimitTtl-2.lua` | Inspects remaining time-to-live (TTL) on active sliding-window rate limit buckets. |
-| `isJobInList-1.lua` | High-speed atomic check whether a specific job ID is queued in a Redis list. |
-| `paginate-1.lua` | Generic cursor-based and range pagination across sorted sets and lists. |
-| `removeOrphanedJobs-1.lua` | Cleans up orphaned job hashes no longer present in state sets. |
-| `isMaxed-2.lua` | Checks whether queue has reached its concurrency limit. |
+| `pause-7.lua` | Pauses or resumes a queue cluster-wide. |
+| `drain-5.lua` | Drains waiting (and optionally delayed) jobs. |
+| `cleanJobsInSet-3.lua` | Deletes expired jobs older than a grace period in a state set. |
+| `obliterate-2.lua` | Removes all Redis keys belonging to a paused queue in bounded batches. |
+| `getState-8.lua` / `getStateV2-8.lua` | Determines the current Redis state of a job across standard BullMQ keys. |
+| `isFinished-3.lua` | Checks whether a job is completed (`1`), failed (`2`), or unfinished (`0`), optionally returning its value/reason. |
+| `getCounts-1.lua` | Returns counts across requested BullMQ states. |
+| `getCountsPerPriority-2.lua` | Counts jobs per priority bucket in `prioritized` / `wait`. |
+| `getRanges-1.lua` | Fetches ranges of job IDs across multiple state collections in one call. |
+| `getJobs-1.lua` | Fetches job IDs and hash fields across state collections with pagination. |
+| `getMetrics-2.lua` | Reads BullMQ historical completed/failed metric buckets. |
+| `getRateLimitTtl-2.lua` | Reads remaining TTL on the queue's `:limiter` key. |
+| `isJobInList-1.lua` | Checks membership of a job ID in a Redis list. |
+| `paginate-1.lua` | Cursor/range pagination over sorted sets and lists. |
+| `removeOrphanedJobs-1.lua` | Removes candidate job hashes absent from all active/queued state sets. |
+| `isMaxed-2.lua` | Checks whether the queue reached its configured global concurrency. |
 
-### 6. Schedulers & Deduplication
-| Script Name | Purpose |
+### Job Schedulers & Deduplication
+| Script | Purpose |
 | :--- | :--- |
-| `addJobScheduler-11.lua` | Creates or updates a recurring cron/interval job scheduler. |
-| `updateJobScheduler-12.lua` | Updates an existing recurring job scheduler definition. |
-| `getJobScheduler-1.lua` | Fetches scheduler configuration and next execution timestamp. |
-| `removeJobScheduler-3.lua` | Removes a recurring scheduler and its next pending delayed job. |
-| `removeDeduplicationKey-1.lua`| Clears a custom deduplication lock key early. |
+| `addJobScheduler-11.lua` | Creates or updates a recurring interval/cron job scheduler. |
+| `updateJobScheduler-12.lua` | Advances a scheduler and enqueues its next occurrence. |
+| `getJobScheduler-1.lua` | Returns scheduler hash fields and next timestamp. |
+| `removeJobScheduler-3.lua` | Removes a scheduler and its pending next delayed job. |
+| `removeDeduplicationKey-1.lua` | Releases a deduplication lock key if owned by the specified job ID. |
 
-### 7. OxMQ Virtual Queue Groups (`lua/extensions/`)
-All extension scripts are strictly isolated in `oxmq-core/src/main/resources/lua/extensions/` to maintain clean upstream sync:
+### BullMQ Upstream Relay Scripts (14 scripts, synced verbatim for parity)
+`relayAckInbox-1.lua`, `relayDeleteRetained-1.lua`, `relayGet-1.lua`, `relayGetNamespaces-1.lua`, `relayHeartbeat-1.lua`, `relayPublish-1.lua`, `relayReadInbox-1.lua`, `relayRegisterNode-1.lua`, `relayRemoveEndpoint-1.lua`, `relaySubscribe-1.lua`, `relaySweep-1.lua`, `relayTouchNamespace-1.lua`, `relayTrimInbox-1.lua`, `relayUnregisterNode-1.lua`.
 
-| Script Name | Location | Purpose |
-| :--- | :--- | :--- |
-| `addGroupJob-1.lua` | `extensions/` | Atomically adds a job to a virtual group, checks `maxSize` bounds, and registers the group in `groups:waiting`. |
-| `moveToActiveGroup-1.lua` | `extensions/` | $O(1)$ fair circular round-robin dequeue (`RPOPLPUSH groups:waiting`), enforcing group concurrency caps, paused state, and dynamic rate limits. |
-| `moveToActiveBatchGroup-1.lua` | `extensions/` | Pops an entire batch of jobs with strict **Group Affinity** (homogeneous tenant batching). |
-| `decrementGroupActive-1.lua` | `extensions/` | Decrements group active count upon job finish/fail and automatically restores maxed groups to `groups:waiting`. |
-| `pauseGroup-1.lua` | `extensions/` | Pauses an individual virtual group across the entire cluster without affecting other tenants. |
-| `resumeGroup-1.lua` | `extensions/` | Resumes a paused virtual group and re-enqueues it into `groups:waiting`. |
-| `deleteGroup-1.lua` | `extensions/` | Atomically deletes all waiting and prioritized jobs for a virtual group and cleans up Redis metadata. |
-| `setGroupRateLimit-1.lua` | `extensions/` | Applies dynamic, cluster-wide throttling to a virtual group (e.g. upon upstream HTTP 429). |
-| `getGroupsByStatus-1.lua` | `extensions/` | Returns paginated virtual groups by status (`waiting`, `limited`, `maxed`, `paused`). |
-| `getGroupJobs-1.lua` | `extensions/` | Returns paginated job IDs waiting inside a specific virtual group. |
-| `repairGroup-1.lua` | `extensions/` | Self-healing atomic reconciliation of orphaned or desynchronized maxed virtual groups after ungraceful worker crashes. |
+### Shared Upstream Includes (`lua/includes/`)
+**72** unmodified helper scripts (e.g. `addBaseMarkerIfNeeded`, `getPriorityScore`, `getOrSetMaxEvents`, `removeJobKeys`, `updateParentDepsIfNeeded`) expanded recursively by `LuaScriptManager`.
 
 ---
 
-## Strict Lua Isolation & Upstream Synchronization Architecture
+## 2. OxMQ Extension Scripts (`lua/extensions/`, Apache 2.0)
 
-A core architectural principle of OxMQ is **Upstream Maintainability**:
+All custom OxMQ capabilities live strictly in `oxmq-core/src/main/resources/lua/extensions/` — never mixed into upstream files. Every script suffix (`-N.lua`) matches its exact `KEYS[]` count, enforced automatically by `LuaScriptManagerTest`.
 
-1. **Frozen 49 Upstream Scripts**: All 49 core BullMQ scripts in `oxmq-core/src/main/resources/lua/` are kept 100% identical to the open-source BullMQ distribution. No custom OxMQ logic is ever injected into these files.
-2. **Dedicated Extensions Subfolder**: All custom OxMQ capabilities (such as Virtual Queue Groups) are placed in `resources/lua/extensions/` and invoked through `ExtensionScripts.java` and `ExtensionLuaScript.java`.
-3. **Zero Merge Conflicts on Sync**: When a new open-source BullMQ version is released, the upstream Lua scripts can be updated directly via script or copy with **zero risk of merge conflicts or regressions** in OxMQ's enterprise features.
+| Script | Purpose |
+| :--- | :--- |
+| `addGroupJob-9.lua` | Atomically enqueues a virtual group job with `maxSize`, atomic `SET NX PX` deduplication TTL, BullMQ FIFO priority scores, `groups:delayed` support, canonical hash fields, and `MAXLEN ~` event trimming. |
+| `moveToActiveGroup-8.lua` | O(1) fair circular round-robin dequeue across groups; promotes `groups:delayed` and expired `groups:limited`, enforces `meta.paused`/`meta.concurrency`, per-group concurrency, and persistent windowed `maxJobs:durationMs` quotas. |
+| `moveToActiveBatch-8.lua` | Atomic multi-job dequeue from standard `wait`/`prioritized` queues enforcing `meta.paused`, `meta.concurrency`, and global rate limits. |
+| `moveToActiveBatchGroup-8.lua` | Atomic homogeneous tenant batch dequeue (strict group affinity) with delayed promotion, windowed quotas, and `active` events. |
+| `decrementGroupActive-5.lua` | Decrements a group's active counter and clears `groups:maxed` (even when paused to prevent deadlock on resume). |
+| `pauseGroup-3.lua` | Pauses a single virtual group cluster-wide. |
+| `resumeGroup-6.lua` | Resumes a paused group (respecting active `groups:limited` cooldowns) and refreshes the queue marker. |
+| `deleteGroup-6.lua` | Removes queued/prioritized/delayed jobs and metadata for a group while preserving active counters if in-flight jobs remain. |
+| `setGroupRateLimit-4.lua` | `maxJobs <= 0`: immediate cooldown in `groups:limited`; `maxJobs >= 1`: persistent windowed quota (`maxJobs:durationMs`). |
+| `getGroupsByStatus-1.lua` | Paginates groups by status (`waiting`, `limited`, `maxed`, `paused`), filtering expired cooldowns. |
+| `getGroupJobs-2.lua` | Returns paginated job IDs for a virtual group in FIFO execution order. |
+| `repairGroup-6.lua` | Self-healing reconciliation of desynchronized `groups:maxed` / `groups:limited` / `groups:waiting` state after ungraceful worker crashes. |
 
 ---
 
-## Upstream Synchronization & Optimizations (BullMQ v5 / v6 Parity)
+## Verifying Upstream Integrity
 
-OxMQ continuously tracks upstream BullMQ core commands and Redis optimizations:
+Run the verification script at any time to confirm all 136 upstream BullMQ v6.7.16 files match their recorded SHA-256 checksums byte-for-byte:
 
-1. **100% Java-Redis Wiring**:
-   Every single one of the **49 official BullMQ Lua scripts** is fully wired into `BullScripts.java`, `QueueBackend.java`, and `RedisQueueBackend.java`, exposing typed Java APIs across the entire queue lifecycle.
-2. **Upstream LPOS Deduplication Optimization (PR #4956)**:
-   In `addStandardJob-9.lua`, `addDelayedJob-6.lua`, `addParentJob-6.lua`, and `addPrioritizedJob-9.lua`, OxMQ integrates upstream BullMQ's performance improvement for `keepLastIfActive` deduplication buffers. Rather than scanning the entire list via `LRANGE`, the script leverages native Redis 6.0.6+ `LPOS` (with automatic fallback to `LRANGE` for legacy compatibility). This delivers $O(1)$ to $O(M)$ lookups, reducing Redis CPU cycles during bursty job submissions with deduplication.
+```bash
+./scripts/sync-bullmq-lua.sh --verify
+```
+
+To upgrade to a newer BullMQ release:
+
+```bash
+./scripts/sync-bullmq-lua.sh <bullmq-version>
+mvn test -pl oxmq-core
+```
 
 ---
 
 ## Attribution
-All 49 official Lua scripts integrated into OxMQ are adapted directly from the open-source **[BullMQ](https://github.com/taskforcesh/bullmq)** project under the permissive **MIT License**.
+
+- The 64 command scripts and 72 include modules in `oxmq-core/src/main/resources/lua/` and `lua/includes/` are redistributed unmodified from **[BullMQ](https://github.com/taskforcesh/bullmq)** (`v6.7.16`) under the **[MIT License](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/resources/lua/BULLMQ_ATTRIBUTION.md)**.
+- The 12 extension scripts in `oxmq-core/src/main/resources/lua/extensions/` are original OxMQ works licensed under the **[Apache License 2.0](https://github.com/gaurav10610/oxmq/blob/main/LICENSE)**.

@@ -108,7 +108,8 @@ Await job completion directly through the Queue API:
 Object result = queue.waitUntilFinished(job.getId(), queueEvents, Duration.ofSeconds(15));
 
 // Or non-blocking CompletableFuture
-CompletableFuture<Object> future = queue.waitUntilFinishedAsync(job.getId(), queueEvents, Duration.ofSeconds(15));
+CompletableFuture<Object> future = queue.waitUntilFinishedAsync(job.getId(), queueEvents)
+        .orTimeout(15, TimeUnit.SECONDS);
 ```
 
 ### Aggregate Queue Counts (`getJobCounts`)

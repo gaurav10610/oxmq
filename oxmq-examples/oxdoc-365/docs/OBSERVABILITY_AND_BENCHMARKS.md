@@ -49,7 +49,7 @@ Exported by Spring Boot Actuator:
 | `hikaricp.connections.pending`| Gauge | Threads currently waiting to obtain a PostgreSQL connection. |
 
 ### 2.4 Strict Memory Ceiling & Backpressure Telemetry
-Exported by [`BackpressureService.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
+Exported by [`BackpressureService.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java):
 
 | Metric Name | Type | Tags | Description |
 | :--- | :--- | :--- | :--- |
@@ -62,7 +62,7 @@ Exported by [`BackpressureService.java`](file:///Users/gaurav/git/oxmq/oxmq-exam
 
 ## 3. Dual Grafana Observability Dashboards
 
-OxDoc 365 provisions two production-grade dashboards located under [`docker/grafana/dashboards/`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/docker/grafana/dashboards/):
+OxDoc 365 provisions two production-grade dashboards located under [`docker/grafana/dashboards/`](https://github.com/gaurav10610/oxmq/tree/main/oxmq-examples/oxdoc-365/docker/grafana/dashboards/):
 
 ```
 docker/grafana/dashboards/
@@ -86,7 +86,7 @@ docker/grafana/dashboards/
 ## 4. Empirical Disaster Recovery & Chaos Benchmark Results
 
 To validate resilience claims against false marketing assertions, OxDoc includes an automated, clean-slate benchmark:
-[`run_multi_tenant_resilience_test.sh`](file:///Users/gaurav/git/oxmq/run_multi_tenant_resilience_test.sh).
+[`run_multi_tenant_resilience_test.sh`](https://github.com/gaurav10610/oxmq/blob/main/run_multi_tenant_resilience_test.sh).
 
 ### 4.1 Benchmark Workload & Chaos Scenario
 1. **Clean-Wipe Initialization:**
@@ -135,7 +135,7 @@ In addition to the 5,000-document chaos test, a hyperscale multi-tenant crawl wa
 
 * **Workload Scale:** 25 SharePoint libraries and user OneDrives across all 5 tiers.
 * **Downstream Queue Pressure:** Ingestion burst generated over **$47,968\text{ in-flight jobs}$** in extraction and categorization queues.
-* **Backpressure Activation:** Aggregate queue depth crossed the 35,000-job threshold, cleanly triggering `PACING` mode via [`BackpressureService`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java).
+* **Backpressure Activation:** Aggregate queue depth crossed the 35,000-job threshold, cleanly triggering `PACING` mode via [`BackpressureService`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/BackpressureService.java).
 * **Memory Budget Enforcement:** Throughout the entire 30,817-document crawl, Redis memory peaked at **$73.9\text{ MB}$**, never coming close to the 200 MB ceiling.
 * **Cataloged Result:** **$30,817 / 30,817\text{ documents cataloged}$** (**$100.00\%$ Success - ZERO Data Drop**).
 * **Priority 1 Isolation:** Forward real-time uploads bypass backpressure pacing and are processed within seconds, even when backward crawls are paced.
@@ -148,6 +148,6 @@ In addition to the 5,000-document chaos test, a hyperscale multi-tenant crawl wa
 * **Observed Defect:** Under high-concurrency multi-tenant workloads, Prometheus `/actuator/prometheus` scrapes occasionally logged `java.lang.IllegalArgumentException: Counts in ClassicHistogramBuckets cannot be negative`.
 * **Root Cause:** Known race condition in Micrometer 1.13.0 cumulative percentile histogram bucket calculation when multiple virtual threads record job durations without explicit boundary hints.
 * **Resolution:**
-  1. Upgraded `<micrometer.version>` to `1.13.5` in [pom.xml](file:///Users/gaurav/git/oxmq/pom.xml).
-  2. Bounded expected timer ranges with `.minimumExpectedValue(Duration.ofMillis(1)).maximumExpectedValue(Duration.ofMinutes(10))` on all job duration and wait-time timers in [`OxmqMetrics.java`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/metrics/OxmqMetrics.java).
-  3. Re-ordered worker completion metrics recording inside `completeJob()` prior to firing `emitCompleted()` in [`OxmqWorker.java`](file:///Users/gaurav/git/oxmq/oxmq-core/src/main/java/io/oxmq/OxmqWorker.java).
+  1. Upgraded `<micrometer.version>` to `1.13.5` in [pom.xml](https://github.com/gaurav10610/oxmq/blob/main/pom.xml).
+  2. Bounded expected timer ranges with `.minimumExpectedValue(Duration.ofMillis(1)).maximumExpectedValue(Duration.ofMinutes(10))` on all job duration and wait-time timers in [`OxmqMetrics.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/metrics/OxmqMetrics.java).
+  3. Re-ordered worker completion metrics recording inside `completeJob()` prior to firing `emitCompleted()` in [`OxmqWorker.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-core/src/main/java/io/oxmq/OxmqWorker.java).

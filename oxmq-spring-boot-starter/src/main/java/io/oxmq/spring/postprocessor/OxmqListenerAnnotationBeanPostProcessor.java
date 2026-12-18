@@ -57,28 +57,30 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
 
     private RedisClient redisClient;
     private RedisConnectionManager connectionManager;
+    private boolean ownsConnectionManager = false;
     private LuaScriptManager scriptManager;
     private JobSerializer serializer;
     private OxmqMetrics metrics;
     private OxmqProperties properties;
 
     private final List<Worker<?>> registeredWorkers = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Runnable> interceptorWirers = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile boolean running = false;
     private volatile List<JobInterceptor> cachedInterceptors = null;
 
     private List<JobInterceptor> getJobInterceptors() {
+        if (this.applicationContext == null) {
+            return List.of();
+        }
         if (cachedInterceptors == null) {
             synchronized (this) {
                 if (cachedInterceptors == null) {
-                    if (this.applicationContext != null) {
-                        try {
-                            Map<String, JobInterceptor> beans = this.applicationContext.getBeansOfType(JobInterceptor.class);
-                            cachedInterceptors = beans.isEmpty() ? List.of() : new ArrayList<>(beans.values());
-                        } catch (Exception e) {
-                            cachedInterceptors = List.of();
-                        }
-                    } else {
-                        cachedInterceptors = List.of();
+                    try {
+                        Map<String, JobInterceptor> beans = this.applicationContext.getBeansOfType(JobInterceptor.class);
+                        cachedInterceptors = beans.isEmpty() ? List.of() : new ArrayList<>(beans.values());
+                    } catch (Exception e) {
+                        log.debug("JobInterceptor lookup deferred (context initializing): {}", e.getMessage());
+                        return List.of();
                     }
                 }
             }
@@ -234,6 +236,7 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
                 } catch (Exception ignored) {
                     if (this.redisClient != null) {
                         this.connectionManager = new RedisConnectionManager(redisClient);
+                        this.ownsConnectionManager = true;
                     }
                 }
             }
@@ -250,15 +253,15 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
 
     private void registerMethodLevelListener(Object bean, Method method, OxmqListener listener) {
         resolveDependenciesIfNecessary();
-        if (redisClient == null) {
-            log.warn("Cannot register @OxmqListener for method {}: RedisClient bean is not available", method);
+        if (redisClient == null && connectionManager == null) {
+            log.warn("Cannot register @OxmqListener for method {}: RedisClient/RedisConnectionManager bean is not available", method);
             return;
         }
 
         String queueName = resolve(listener.queue());
         String prefix = resolveEffectivePrefix(listener.prefix());
         int concurrency = resolveConcurrency(listener);
-        boolean useVirtualThreads = listener.virtualThreads();
+        boolean useVirtualThreads = listener.virtualThreads() && (properties == null || properties.isVirtualThreads());
         long lockDurationMs = listener.lockDurationMs();
         long pollIntervalMs = listener.pollIntervalMs();
 
@@ -279,10 +282,14 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
         method.setAccessible(true);
         Class<?> payloadClass = determinePayloadClass(method);
 
+        if (this.connectionManager == null && this.redisClient != null) {
+            this.connectionManager = new RedisConnectionManager(redisClient);
+            this.ownsConnectionManager = true;
+        }
         var builder = OxmqWorker.builder()
                 .prefix(prefix)
                 .queueName(queueName)
-                .connectionManager(connectionManager != null ? connectionManager : new RedisConnectionManager(redisClient))
+                .connectionManager(connectionManager)
                 .scriptManager(scriptManager)
                 .serializer(serializer)
                 .metrics(metrics)
@@ -320,17 +327,23 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
         JobMethodInvoker invoker = compileMethodInvoker(bean, method);
         builder.processor(invoker::invoke);
 
-        List<JobInterceptor> interceptors = getJobInterceptors();
-        if (!interceptors.isEmpty()) {
-            builder.interceptors(interceptors);
-        }
-
-        Worker<?> worker = builder.build();
-        registeredWorkers.add(worker);
+        Runnable buildAndRegister = () -> {
+            List<JobInterceptor> interceptors = getJobInterceptors();
+            if (!interceptors.isEmpty()) {
+                builder.interceptors(interceptors);
+            }
+            Worker<?> worker = builder.build();
+            registeredWorkers.add(worker);
+            if (running) {
+                worker.start();
+            }
+            log.info("Registered @OxmqListener worker for queue '{}:{}' -> {}.{}()", prefix, queueName, bean.getClass().getSimpleName(), method.getName());
+        };
         if (running) {
-            worker.start();
+            buildAndRegister.run();
+        } else {
+            interceptorWirers.add(buildAndRegister);
         }
-        log.info("Registered @OxmqListener worker for queue '{}:{}' -> {}.{}()", prefix, queueName, bean.getClass().getSimpleName(), method.getName());
     }
 
     @FunctionalInterface
@@ -347,15 +360,15 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
 
     private void registerClassLevelListener(Object bean, Class<?> targetClass, OxmqListener listener) {
         resolveDependenciesIfNecessary();
-        if (redisClient == null) {
-            log.warn("Cannot register class-level @OxmqListener for class {}: RedisClient bean is not available", targetClass);
+        if (redisClient == null && connectionManager == null) {
+            log.warn("Cannot register class-level @OxmqListener for class {}: RedisClient/RedisConnectionManager bean is not available", targetClass);
             return;
         }
 
         String queueName = resolve(listener.queue());
         String prefix = resolveEffectivePrefix(listener.prefix());
         int concurrency = resolveConcurrency(listener);
-        boolean useVirtualThreads = listener.virtualThreads();
+        boolean useVirtualThreads = listener.virtualThreads() && (properties == null || properties.isVirtualThreads());
 
         List<HandlerMethod> handlers = new ArrayList<>();
         HandlerMethod defaultHandler = null;
@@ -395,10 +408,14 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
             } catch (NumberFormatException ignored) {}
         }
 
-        var builder = OxmqWorker.builder()
+        if (this.connectionManager == null && this.redisClient != null) {
+            this.connectionManager = new RedisConnectionManager(redisClient);
+            this.ownsConnectionManager = true;
+        }
+        var classBuilder = OxmqWorker.builder()
                 .prefix(prefix)
                 .queueName(queueName)
-                .connectionManager(connectionManager != null ? connectionManager : new RedisConnectionManager(redisClient))
+                .connectionManager(connectionManager)
                 .scriptManager(scriptManager)
                 .serializer(serializer)
                 .metrics(metrics)
@@ -409,14 +426,33 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
                 .lockDurationMs(listener.lockDurationMs())
                 .pollIntervalMs(listener.pollIntervalMs());
 
+        Map<String, Duration> classJobTimeouts = new HashMap<>();
+        if (listener.jobTimeouts() != null && listener.jobTimeouts().length > 0) {
+            for (String entry : listener.jobTimeouts()) {
+                parseJobTimeoutEntry(resolve(entry), classJobTimeouts);
+            }
+        }
+        if (listener.jobTimeoutsString() != null && !listener.jobTimeoutsString().isBlank()) {
+            String resolved = resolve(listener.jobTimeoutsString());
+            for (String entry : resolved.split(",")) {
+                parseJobTimeoutEntry(entry, classJobTimeouts);
+            }
+        }
+        if (!classJobTimeouts.isEmpty()) {
+            classBuilder.jobTimeouts(classJobTimeouts);
+        }
+        if (listener.rateLimitMax() > 0 && listener.rateLimitDurationMs() > 0) {
+            classBuilder.rateLimit(listener.rateLimitMax(), Duration.ofMillis(listener.rateLimitDurationMs()));
+        }
+
         Map<String, HandlerMethod> nameToHandler = new HashMap<>();
         Map<Class<?>, HandlerMethod> typeToHandler = new HashMap<>();
         for (HandlerMethod hm : handlers) {
             if (!hm.name().isEmpty()) {
-                nameToHandler.putIfAbsent(hm.name().toLowerCase(), hm);
+                nameToHandler.putIfAbsent(hm.name().toLowerCase(java.util.Locale.ROOT), hm);
             }
             if (hm.payloadType() != null) {
-                nameToHandler.putIfAbsent(hm.payloadType().getSimpleName().toLowerCase(), hm);
+                nameToHandler.putIfAbsent(hm.payloadType().getSimpleName().toLowerCase(java.util.Locale.ROOT), hm);
                 typeToHandler.putIfAbsent(hm.payloadType(), hm);
             }
             nameToHandler.putIfAbsent(hm.method().getName().toLowerCase(), hm);
@@ -424,7 +460,7 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
         Map<String, HandlerMethod> dynamicResolutionCache = new ConcurrentHashMap<>();
         Map<Class<?>, HandlerMethod> dynamicTypeCache = new ConcurrentHashMap<>();
 
-        builder.processor(job -> {
+        classBuilder.processor(job -> {
             log.debug("ClassListener received job '{}' with data: {}", job.getName(), job.getData());
             try {
                 Object data = job.getData();
@@ -480,24 +516,30 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
             }
         });
 
-        List<JobInterceptor> interceptors = getJobInterceptors();
-        if (!interceptors.isEmpty()) {
-            builder.interceptors(interceptors);
-        }
-
-        Worker<?> worker = builder.build();
-        registeredWorkers.add(worker);
+        Runnable buildAndRegister = () -> {
+            List<JobInterceptor> interceptors = getJobInterceptors();
+            if (!interceptors.isEmpty()) {
+                classBuilder.interceptors(interceptors);
+            }
+            Worker<?> worker = classBuilder.build();
+            registeredWorkers.add(worker);
+            if (running) {
+                worker.start();
+            }
+            log.info("Registered class-level @OxmqListener with {} @OxmqHandler(s) for queue '{}:{}' -> {}",
+                    handlers.size(), prefix, queueName, bean.getClass().getSimpleName());
+        };
         if (running) {
-            worker.start();
+            buildAndRegister.run();
+        } else {
+            interceptorWirers.add(buildAndRegister);
         }
-        log.info("Registered class-level @OxmqListener with {} @OxmqHandler(s) for queue '{}:{}' -> {}",
-                handlers.size(), prefix, queueName, bean.getClass().getSimpleName());
     }
 
     private void registerBatchListenerMethod(Object bean, Method method, OxmqBatchListener batchListener) {
         resolveDependenciesIfNecessary();
-        if (redisClient == null) {
-            log.warn("Cannot register @OxmqBatchListener for method {}: RedisClient bean is not available", method);
+        if (redisClient == null && connectionManager == null) {
+            log.warn("Cannot register @OxmqBatchListener for method {}: RedisClient/RedisConnectionManager bean is not available", method);
             return;
         }
 
@@ -584,7 +626,11 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
         final Class<?> targetPayloadClass = payloadClass;
         final boolean finalExpectsJobs = expectsJobs;
 
-        var builder = OxmqBatchWorker.builder()
+        if (this.connectionManager == null && this.redisClient != null) {
+            this.connectionManager = new RedisConnectionManager(redisClient);
+            this.ownsConnectionManager = true;
+        }
+        var batchBuilder = OxmqBatchWorker.builder()
                 .prefix(prefix)
                 .queueName(queueName)
                 .batchSize(batchSize)
@@ -594,28 +640,40 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
                 .groupConcurrency(groupConcurrency)
                 .concurrency(concurrency)
                 .maxBatchBytes(maxBatchBytes)
-                .connectionManager(connectionManager != null ? connectionManager : new RedisConnectionManager(redisClient))
+                .connectionManager(connectionManager)
                 .scriptManager(scriptManager)
                 .serializer(serializer)
                 .metrics(metrics)
-                .useVirtualThreads(batchListener.virtualThreads())
+                .useVirtualThreads(batchListener.virtualThreads() && (properties == null || properties.isVirtualThreads()))
                 .lockDurationMs(batchListener.lockDurationMs())
                 .pollIntervalMs(batchListener.pollIntervalMs());
 
         if (payloadClass != null) {
-            builder.payloadClass((Class) payloadClass);
+            batchBuilder.payloadClass((Class) payloadClass);
         }
 
         BatchMethodInvoker batchInvoker = compileBatchMethodInvoker(bean, method, payloadClass, expectsJobs);
-        builder.processor(batchInvoker::invoke);
+        batchBuilder.processor(batchInvoker::invoke);
 
-        Worker<?> worker = builder.build();
-        registeredWorkers.add(worker);
+        final int finalBatchSize = batchSize;
+        Runnable buildAndRegister = () -> {
+            List<JobInterceptor> interceptors = getJobInterceptors();
+            if (!interceptors.isEmpty()) {
+                batchBuilder.interceptors(interceptors);
+            }
+            Worker<?> worker = batchBuilder.build();
+            registeredWorkers.add(worker);
+            if (running) {
+                worker.start();
+            }
+            log.info("Registered @OxmqBatchListener worker for queue '{}:{}' (batchSize: {}) -> {}.{}()",
+                    prefix, queueName, finalBatchSize, bean.getClass().getSimpleName(), method.getName());
+        };
         if (running) {
-            worker.start();
+            buildAndRegister.run();
+        } else {
+            interceptorWirers.add(buildAndRegister);
         }
-        log.info("Registered @OxmqBatchListener worker for queue '{}:{}' (batchSize: {}) -> {}.{}()",
-                prefix, queueName, batchSize, bean.getClass().getSimpleName(), method.getName());
     }
 
     private JobMethodInvoker compileMethodInvoker(Object bean, Method method) {
@@ -658,19 +716,30 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
         Header header = parameter.getAnnotation(Header.class);
         if (header != null) {
             String name = header.value();
+            boolean required = header.required();
+            JobParameterResolver headerResolver;
             if (name.equalsIgnoreCase("id") || name.equalsIgnoreCase("jobId")) {
-                return Job::getId;
+                headerResolver = Job::getId;
             } else if (name.equalsIgnoreCase("name") || name.equalsIgnoreCase("jobName")) {
-                return Job::getName;
+                headerResolver = Job::getName;
             } else if (name.equalsIgnoreCase("timestamp")) {
-                return Job::getTimestamp;
+                headerResolver = Job::getTimestamp;
             } else if (name.equalsIgnoreCase("attemptsMade") || name.equalsIgnoreCase("attempts")) {
-                return Job::getAttemptsMade;
+                headerResolver = Job::getAttemptsMade;
             } else if (name.equalsIgnoreCase("queue") || name.equalsIgnoreCase("queueName")) {
-                return Job::getQueueName;
+                headerResolver = Job::getQueueName;
             } else if (name.equalsIgnoreCase("parentKey")) {
-                return Job::getParentKey;
+                headerResolver = Job::getParentKey;
+            } else {
+                throw new IllegalArgumentException("Unknown @Header name '" + name + "' on parameter '" + parameter.getName() + "'");
             }
+            return job -> {
+                Object val = headerResolver.resolve(job);
+                if (required && val == null) {
+                    throw new IllegalArgumentException("Required @Header '" + name + "' is missing on job " + job.getId());
+                }
+                return val;
+            };
         }
 
         Class<?> type = parameter.getType();
@@ -759,16 +828,8 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
                     };
                 }
             } else {
-                return jobs -> {
-                    try {
-                        return method.invoke(bean, jobs);
-                    } catch (java.lang.reflect.InvocationTargetException ite) {
-                        Throwable target = ite.getTargetException();
-                        if (target instanceof Exception ex) throw ex;
-                        if (target instanceof Error err) throw err;
-                        throw ite;
-                    }
-                };
+                throw new IllegalArgumentException(
+                        "@OxmqBatchListener single parameter must be a List<T> or List<Job<T>>, got " + paramType.getName() + " on " + method);
             }
         } else {
             throw new IllegalArgumentException("@OxmqBatchListener method must have 0 or 1 parameter: " + method);
@@ -821,6 +882,13 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
     @Override
     public synchronized void start() {
         if (!running) {
+            if (!interceptorWirers.isEmpty()) {
+                List<Runnable> pending = new ArrayList<>(interceptorWirers);
+                interceptorWirers.clear();
+                for (Runnable wirer : pending) {
+                    wirer.run();
+                }
+            }
             log.info("Starting {} OxMQ listener worker(s)...", registeredWorkers.size());
             for (Worker<?> worker : registeredWorkers) {
                 worker.start();
@@ -837,6 +905,10 @@ public class OxmqListenerAnnotationBeanPostProcessor implements
                 worker.close();
             }
             running = false;
+        }
+        if (ownsConnectionManager && connectionManager != null && !connectionManager.isClosed()) {
+            connectionManager.close();
+            ownsConnectionManager = false;
         }
     }
 

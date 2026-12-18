@@ -43,7 +43,7 @@ flowchart TD
 
 ## 3. The 4-Level Dynamic Discovery Waterfall
 
-Rather than assuming hardcoded license tiers, OxDoc 365 resolves each tenant's capacity using a **4-Level Discovery Waterfall** in [`TenantSubscriptionService.java`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/TenantSubscriptionService.java):
+Rather than assuming hardcoded license tiers, OxDoc 365 resolves each tenant's capacity using a **4-Level Discovery Waterfall** in [`TenantSubscriptionService.java`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/service/TenantSubscriptionService.java):
 
 ```mermaid
 flowchart TD
@@ -133,7 +133,7 @@ sequenceDiagram
 
 ## 5. Domain Models & Data Structures
 
-In [`io.oxmq.oxdoc.model`](file:///Users/gaurav/git/oxmq/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/model):
+In [`io.oxmq.oxdoc.model`](https://github.com/gaurav10610/oxmq/blob/main/oxmq-examples/oxdoc-365/src/main/java/io/oxmq/oxdoc/model):
 
 ### `TenantProfile` (Immutable Record)
 ```java

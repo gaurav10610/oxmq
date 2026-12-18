@@ -31,8 +31,16 @@ public record TraceContext(String version, String traceId, String spanId, String
     /**
      * Checks if the sampled flag (01) is set.
      */
-    public boolean isSampleed() {
+    public boolean isSampled() {
         return "01".equals(traceFlags);
+    }
+
+    /**
+     * @deprecated Use {@link #isSampled()} instead.
+     */
+    @Deprecated(since = "1.11.0", forRemoval = false)
+    public boolean isSampleed() {
+        return isSampled();
     }
 
     /**
@@ -64,29 +72,41 @@ public record TraceContext(String version, String traceId, String spanId, String
      * Parses a W3C traceparent header string (e.g. "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").
      * Returns null if string is malformed or invalid.
      */
+    private static boolean isLowerHex(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAllZeros(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) != '0') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static TraceContext parse(String traceparent, String tracestate) {
         if (traceparent == null || traceparent.isBlank()) {
             return null;
         }
-        String tp = traceparent.trim();
-        int len = tp.length();
-        // Zero-regex fast-path for standard 55-char W3C traceparent (version 2, traceId 32, spanId 16, flags 2)
-        if (len == 55 && tp.charAt(2) == '-' && tp.charAt(35) == '-' && tp.charAt(52) == '-') {
-            String version = tp.substring(0, 2);
-            String traceId = tp.substring(3, 35);
-            String spanId = tp.substring(36, 52);
-            String flags = tp.substring(53, 55);
-            return new TraceContext(version, traceId, spanId, flags, tracestate);
-        }
-        String[] parts = tp.split("-");
-        if (parts.length != 4) {
+        String tp = traceparent.trim().toLowerCase(java.util.Locale.ROOT);
+        if (tp.length() != 55 || tp.charAt(2) != '-' || tp.charAt(35) != '-' || tp.charAt(52) != '-') {
             return null;
         }
-        String version = parts[0];
-        String traceId = parts[1];
-        String spanId = parts[2];
-        String flags = parts[3];
-        if (traceId.length() != 32 || spanId.length() != 16) {
+        String version = tp.substring(0, 2);
+        String traceId = tp.substring(3, 35);
+        String spanId = tp.substring(36, 52);
+        String flags = tp.substring(53, 55);
+        if ("ff".equals(version) || !isLowerHex(version) || !isLowerHex(traceId) || !isLowerHex(spanId) || !isLowerHex(flags)) {
+            return null;
+        }
+        if (isAllZeros(traceId) || isAllZeros(spanId)) {
             return null;
         }
         return new TraceContext(version, traceId, spanId, flags, tracestate);
@@ -185,7 +205,9 @@ public record TraceContext(String version, String traceId, String spanId, String
             if (tracestate != null) {
                 options.setTracestate(tracestate);
             }
-            Map<String, Object> tel = new java.util.HashMap<>();
+            Map<String, Object> tel = options.getTelemetry() != null
+                    ? new java.util.HashMap<>(options.getTelemetry())
+                    : new java.util.HashMap<>();
             tel.put("traceparent", asTraceparent());
             tel.put("traceId", traceId());
             tel.put("spanId", spanId());

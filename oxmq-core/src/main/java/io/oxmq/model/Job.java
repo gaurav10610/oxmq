@@ -551,7 +551,8 @@ public class Job<T> {
     /**
      * Returns true if this job was marked as failed via {@link #setAsFailed(Throwable)}.
      */
-    private List<Job<T>> batch;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private transient List<Job<T>> batch;
 
     /**
      * Returns all jobs belonging to the current batch when this job is processed by a batch worker.
