@@ -6,9 +6,23 @@ The `oxmq-spring-boot-starter` module provides full auto-configuration, native c
 
 ## 📦 Dependency
 
-> **Current Distribution:** OxMQ `v1.11.0` is published via **[GitHub Packages](https://github.com/gaurav10610/oxmq/packages)** and **[GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0)** (Maven Central publication is not yet active).
+OxMQ `v1.11.0` is live on **[Maven Central](https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-spring-boot-starter)** (no custom repository or authentication required). Also mirrored on [GitHub Packages](https://github.com/gaurav10610/oxmq/packages) and [GitHub Releases](https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0).
 
 ::: code-group
+
+```xml [Maven Central (Recommended)]
+<dependency>
+    <groupId>io.github.gaurav10610</groupId>
+    <artifactId>oxmq-spring-boot-starter</artifactId>
+    <version>1.11.0</version>
+</dependency>
+```
+
+```kotlin [Gradle (Maven Central)]
+dependencies {
+    implementation("io.github.gaurav10610:oxmq-spring-boot-starter:1.11.0")
+}
+```
 
 ```xml [Maven (GitHub Packages)]
 <!-- In your pom.xml -->
