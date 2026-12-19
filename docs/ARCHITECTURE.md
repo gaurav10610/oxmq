@@ -11,60 +11,20 @@ This document details the architectural design, low-level Redis data structures,
 
 ---
 
-## 1. High-Level System Architecture
+## 1. End-to-End Flow (At a Glance)
 
-OxMQ is engineered around 6 foundational pillars:
-1. **Atomic State Transitions**: All state transitions (`WAITING` &rarr; `ACTIVE` &rarr; `COMPLETED` / `FAILED` / `DELAYED`) execute via official BullMQ Lua scripts with single-roundtrip ACID atomicity.
-2. **Virtual Thread Native**: Built for Java 21+ Project Loom Virtual Threads (with automatic fallback to platform thread pools on Java 17 LTS), enabling 10,000+ concurrent I/O-bound workers with ~1 KB heap footprint per task.
-3. **High-Throughput Batch Dequeue**: Bulk pop up to $N$ jobs atomically in a single Redis call (`OxmqBatchWorker`) with `maxBatchBytes` memory safety for fast database ingestion.
-4. **BullMQ v6.7.16 Wire & Script Parity**: Executes **64 unmodified upstream BullMQ v6.7.16 command Lua scripts** (+ **72 unmodified shared includes**, verified byte-for-byte via SHA-256) alongside **12 Apache 2.0 extension scripts** isolated under `lua/extensions/`, unlocking polyglot interoperability (Java ↔ Node.js) and **Bull-Board UI** compatibility.
-5. **Strict Memory Ceilings & Zero-Data-Loss Backpressure**: Application-layer admission control via `JobInterceptor` and `moveToDelayed(skipAttempt: true)` enforcing strict byte-level Redis memory budgets (e.g. 200 MB) without destructive Redis LRU key evictions.
-6. **Microsecond Observability**: Built-in Micrometer instrumentation, OpenTelemetry W3C distributed tracing, and pre-configured Grafana dashboards.
+OxMQ is built around four simple layers:
 
-```mermaid
-graph TB
-    subgraph AppLayer["Application Layer"]
-        Producer["OxmqQueue&lt;T&gt;<br/>(Producer)"]
-        Flow["FlowProducer<br/>(DAG Workflows)"]
-        SpringWorker["@OxmqListener<br/>(Spring Boot 3)"]
-        CoreWorker["OxmqWorker&lt;T&gt;<br/>(Virtual Thread Worker)"]
-        BatchWorker["OxmqBatchWorker&lt;T&gt;<br/>(Bulk Ingestion Worker)"]
-        Events["QueueEvents<br/>(Stream Listener)"]
-    end
+1. **Application API** — `OxmqQueue`, `FlowProducer`, `OxmqWorker`, `OxmqBatchWorker`, `QueueEvents`, and Spring Boot's `@OxmqListener` / `OxmqTemplate`.
+2. **Dispatcher & Watchdog** — Java 21 Virtual Threads (auto platform-pool fallback on Java 17), `LockExtender`, `StalledJobSentinel`, `TraceContext`, and `JobInterceptor` plugins.
+3. **Atomic Lua Layer** — `LuaScriptManager` caches SHA-1 digests (`EVALSHA`) for **64 unmodified BullMQ v6.7.16 scripts** (+ 72 includes) and **12 Apache 2.0 extension scripts**.
+4. **Redis Data Structures** — standard BullMQ keys (`wait`, `active`, `delayed`, `prioritized`, `completed`, `failed`, `events`, `limiter`, `meta`) plus isolated `groups:*` keys for multi-tenancy.
 
-    subgraph OxmqCore["OxMQ Core Engine"]
-        LoomDispatcher["Virtual Thread Dispatcher<br/>(newVirtualThreadPerTaskExecutor)"]
-        LockWatchdog["LockExtender &amp; StalledJobSentinel<br/>(Background Watchdog)"]
-        RateLimit["RateLimiter &amp; Queue Meta<br/>(concurrency, max, duration)"]
-        TracingEngine["TraceContext Engine<br/>(W3C traceparent / tracestate)"]
-        LuaManager["LuaScriptManager<br/>(SHA-1 Digest Caching &amp; EVALSHA)"]
-    end
-
-    subgraph RedisStorage["Redis Storage Engine (BullMQ Wire-Compatible)"]
-        WaitList[("bull:&lt;queue&gt;:wait<br/>[FIFO List]")]
-        ActiveList[("bull:&lt;queue&gt;:active<br/>[Active List]")]
-        DelayedZSet[("bull:&lt;queue&gt;:delayed<br/>[Timestamp ZSet]")]
-        CompletedZSet[("bull:&lt;queue&gt;:completed<br/>[Completed ZSet]")]
-        FailedZSet[("bull:&lt;queue&gt;:failed<br/>[Failed ZSet]")]
-        JobHashes[("bull:&lt;queue&gt;:&lt;id&gt;<br/>[Job Metadata Hash]")]
-        EventsStream[("bull:&lt;queue&gt;:events<br/>[Redis Stream]")]
-        LimiterKey[("bull:&lt;queue&gt;:limiter<br/>[Token Bucket]")]
-        MetaKey[("bull:&lt;queue&gt;:meta<br/>[Queue Metadata Hash]")]
-    end
-
-    Producer -->|add / addBulk| LuaManager
-    Flow -->|add DAG tree| LuaManager
-    SpringWorker --> LoomDispatcher
-    CoreWorker --> LoomDispatcher
-    BatchWorker --> LoomDispatcher
-
-    LoomDispatcher --> LuaManager
-    LockWatchdog --> LuaManager
-    RateLimit --> LuaManager
-
-    LuaManager --> RedisStorage
-    EventsStream --> Events
-```
+Key guarantees:
+- **Atomic state transitions** — single-roundtrip Lua scripts prevent race conditions.
+- **No thread pinning** — `ReentrantLock` and multiplexed Lettuce connections keep carrier threads free.
+- **Bounded memory** — `KeepJobs` trimming, `maxLenEvents`, `maxBatchBytes`, and 8 KB stack-trace caps.
+- **Zero-data-loss backpressure** — optional `JobInterceptor` gates delay low-priority work with `skipAttempt: true`.
 
 ---
 

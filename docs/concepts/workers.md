@@ -4,34 +4,16 @@ A **Worker** is the consumer engine in OxMQ responsible for claiming waiting job
 
 ---
 
-## Worker Architecture
+## How a Worker Runs
 
-```text
-+-------------------------------------------------------------------------+
-|                               OxMQ Worker                               |
-|                                                                         |
-|  +------------------------+      +-----------------------------------+  |
-|  |     Polling Loop       | ---> | Virtual Thread Dispatcher         |  |
-|  | (moveToActive-11.lua)  |      | (Executors.newVirtualThread...)   |  |
-|  +------------------------+      +-----------------+-----------------+  |
-|                                                    |                    |
-|                                                    v                    |
-|                                  +-----------------------------------+  |
-|                                  | User Processor Lambda             |  |
-|                                  | job -> process(job.getData())     |  |
-|                                  +-----------------+-----------------+  |
-|                                                    |                    |
-|  +------------------------+                        v                    |
-|  |  Heartbeat Lock Timer  | <--- [Active Task Execution]                |
-|  |   (extendLock-2.lua)   |                        |                    |
-|  +------------------------+                        v                    |
-|                                  +-----------------------------------+  |
-|  +------------------------+      | Completion Reporter               |  |
-|  |  Stalled Job Sentinel  |      | (moveToFinished-14.lua)           |  |
-|  | (moveStalledJobsToWait)|      +-----------------------------------+  |
-|  +------------------------+                                             |
-+-------------------------------------------------------------------------+
-```
+Every `OxmqWorker` coordinates four lightweight loops:
+
+1. **Poller** — claims ready jobs atomically via `moveToActive-11.lua`.
+2. **Dispatcher** — runs your processor lambda on a Java 21 Virtual Thread (or platform pool on Java 17).
+3. **Lock Watchdog** — renews active locks every `lockDuration / 2` via `extendLock-2.lua` so healthy long jobs never stall.
+4. **Stalled Sentinel** — detects expired locks from crashed pods and recovers them via `moveStalledJobsToWait-9.lua`.
+
+When your lambda returns (or throws), `moveToFinished-14.lua` atomically records the result, applies `KeepJobs` retention, and promotes any unblocked DAG parent.
 
 ---
 

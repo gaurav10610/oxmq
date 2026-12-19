@@ -4,40 +4,22 @@ One of OxMQ's core architectural advantages is its native foundation on **Java 2
 
 ---
 
-## 🧵 OS Platform Threads vs. Virtual Threads
+## OS Platform Threads vs. Virtual Threads
 
-Traditional Java message queues (and older Redis queue wrappers) rely on standard OS platform threads managed by a `ThreadPoolExecutor`:
-
-```
-Traditional OS Thread Pool:
-[Job 1] ---> OS Thread 1 (Blocks on REST API) -----> [Carrier Thread Held: 1 MB RAM]
-[Job 2] ---> OS Thread 2 (Blocks on DB Query) ------> [Carrier Thread Held: 1 MB RAM]
-...
-[Job 200] -> Thread Pool Exhausted! (Queue backlog accumulates)
-```
-
-In contrast, **OxMQ** dispatches each claimed job to an unpinned Java 21 Virtual Thread:
-
-```
-OxMQ Virtual Thread Architecture:
-[Job 1] ---> Virtual Thread 1 (Blocks on REST API) --> [Unmounts carrier thread: ~1 KB RAM]
-[Job 2] ---> Virtual Thread 2 (Blocks on DB Query)  --> [Unmounts carrier thread: ~1 KB RAM]
-...
-[Job 10,000] -> Runs concurrently across small pool of carrier OS cores!
-```
+| Dimension | Platform Threads (Java 17 fallback) | Virtual Threads (Java 21+ Loom) |
+| :--- | :--- | :--- |
+| **Stack Memory** | ~1 MB native stack per thread | ~1 KB heap when parked |
+| **Blocking I/O** | Holds OS thread idle | Unmounts from carrier thread |
+| **Concurrency Scaling** | Bounded by pool size (risks exhaustion) | Easily runs thousands of I/O jobs |
+| **OxMQ Behavior** | `Executors.newFixedThreadPool(concurrency)` | `Executors.newVirtualThreadPerTaskExecutor()` |
 
 ---
 
-## 🚀 Key Concurrency Advantages
+## Why This Matters for Job Queues
 
-### 1. Massive I/O Concurrency
-Virtual threads unmount from the underlying operating system carrier thread whenever they enter a blocking call (e.g. `Thread.sleep()`, HTTP client calls, JDBC queries, socket I/O). The carrier thread is immediately freed to execute other waiting jobs.
-
-### 2. Microscopic Memory Footprint
-A platform OS thread allocates 1 MB of stack memory by default. Running 1,000 platform threads requires ~1 GB of RAM just for thread stacks. In contrast, an idle virtual thread occupies roughly 1 KB of heap memory, enabling tens of thousands of concurrent tasks without memory pressure.
-
-### 3. Elimination of Thread Pool Sizing Headaches
-With traditional thread pools, choosing the right pool size is notoriously difficult: too small causes worker starvation; too large causes high context-switching overhead and OutOfMemory errors. With Virtual Threads in OxMQ, developers simply configure the desired queue concurrency limit (e.g. `concurrency = 100` or `1000`) without risking thread pool exhaustion.
+1. **High I/O Concurrency** — HTTP calls, JDBC queries, and LLM requests unmount the virtual thread so carrier threads keep executing other jobs.
+2. **Tiny Memory Footprint** — 1,000 parked virtual threads use ~1 MB of heap vs. ~1 GB of native stack for 1,000 platform threads.
+3. **Simple Sizing** — set `concurrency = 100` or `1000` to match your downstream capacity without tuning complex OS thread pools.
 
 ---
 
