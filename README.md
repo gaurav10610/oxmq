@@ -12,12 +12,10 @@
 <p align="center">
   <a href="https://central.sonatype.com/artifact/io.github.gaurav10610/oxmq-core"><img src="https://img.shields.io/maven-central/v/io.github.gaurav10610/oxmq-core?label=Maven%20Central&color=blue" alt="Maven Central"></a>
   <a href="https://gaurav10610.github.io/oxmq/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-blue.svg" alt="Documentation"></a>
-  <a href="https://github.com/gaurav10610/oxmq/releases/tag/v1.11.0"><img src="https://img.shields.io/badge/Release-v1.11.0-blue.svg" alt="Release v1.11.0"></a>
-  <a href="https://github.com/gaurav10610/oxmq/packages"><img src="https://img.shields.io/badge/GitHub%20Packages-v1.11.0-181717.svg" alt="GitHub Packages v1.11.0"></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="Apache 2.0 License"></a>
-  <a href="https://openjdk.org/projects/jdk/17/"><img src="https://img.shields.io/badge/Java-17%2B%20%7C%2021%2B%20LTS-orange.svg" alt="Java 17+ and 21+ LTS"></a>
+  <a href="https://openjdk.org/projects/jdk/17/"><img src="https://img.shields.io/badge/Java-17%2B%20%7C%2021%2B%20Loom-orange.svg" alt="Java 17+ and 21+"></a>
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F.svg" alt="Spring Boot 3"></a>
-  <a href="https://github.com/taskforcesh/bullmq/releases/tag/v6.7.16"><img src="https://img.shields.io/badge/BullMQ%20Lua-v6.7.16%20unmodified-magenta.svg" alt="BullMQ v6.7.16 Lua Unmodified"></a>
+  <a href="https://github.com/taskforcesh/bullmq/releases/tag/v6.7.16"><img src="https://img.shields.io/badge/BullMQ%20Lua-v6.7.16-magenta.svg" alt="BullMQ v6.7.16 Lua"></a>
 </p>
 
 <p align="center">
@@ -34,27 +32,27 @@
   <img src="docs/public/assets/oxmq-architecture.svg" alt="OxMQ Distributed Job &amp; Workflow Engine Architecture" width="100%">
 </p>
 
-## Why OxMQ?
+## How It Works (in 10 Seconds)
 
-**OxMQ** brings [BullMQ](https://github.com/taskforcesh/bullmq)'s proven Redis architecture to **Java 17+ and Java 21+ (Project Loom)** without requiring a Node.js worker fleet.
+1. **Enqueue from Java** (`OxmqQueue` or `OxmqTemplate`) → stored atomically in Redis via **64 unmodified BullMQ v6.7.16 Lua scripts** (+ 72 includes).
+2. **Process on Virtual Threads** (`OxmqWorker`, `OxmqBatchWorker`, or `@OxmqListener`) → Java 21 Project Loom with automatic Java 17 fallback.
+3. **Inspect & interoperate** → share the exact same Redis keys with Node.js BullMQ workers and monitor live in **Bull-Board** or **Grafana**.
 
-OxMQ executes **64 unmodified upstream BullMQ v6.7.16 command Lua scripts** (plus **72 unmodified shared includes**, verified byte-for-byte via SHA-256) directly inside Redis, keeping upstream syncs effortless via `./scripts/sync-bullmq-lua.sh --verify`. On top of that, **12 isolated Apache 2.0 extension scripts** (`lua/extensions/`) deliver the multi-tenant capabilities typically gated behind BullMQ Pro — fair round-robin **Virtual Queue Groups**, windowed per-group rate limits, **atomic batch dequeue with group affinity**, and **partial batch failures** — all free under Apache 2.0.
+**Multi-tenant features included free (Apache 2.0):** **12 isolated extension scripts** (`lua/extensions/`) add fair round-robin **Virtual Queue Groups**, per-group rate limits, **atomic batch dequeue with group affinity**, and **partial batch failures** — without touching upstream BullMQ scripts.
 
 ---
 
 ## Key Capabilities
 
-- **Project Loom Virtual Threads**: Runs I/O-bound workers on Java 21 Virtual Threads with automatic platform thread-pool fallback on Java 17 LTS.
-- **Unmodified Upstream BullMQ v6.7.16 Lua Parity**: 64 command scripts + 72 shared includes copied byte-for-byte from `bullmq@6.7.16` (MIT), verified by SHA-256 manifest in CI. Seamless polyglot interoperability (Java ↔ Node.js) and native [Bull-Board](https://github.com/felixmosh/bull-board) monitoring.
-- **Virtual Queue Groups (Apache 2.0)**: O(1) fair circular round-robin scheduling, intra-group priority (`priority * 2^32 + counter`), per-group concurrency caps & overrides (`groups:concurrency`), bounded backlogs (`maxSize`), delayed group jobs (`groups:delayed`), immediate cooldowns (`setGroupRateLimit(gid, Duration)`), persistent windowed quotas (`setGroupRateLimit(gid, max, Duration)`), pause/resume/delete, and crash self-healing (`repairGroup`).
-- **Atomic Batch Dequeue & Partial Failures**: `OxmqBatchWorker` pops up to *N* jobs atomically with `minBatchSize`, `maxBatchBytes` JSON byte budget, strict `groupAffinity`, `JobInterceptor` hooks, and item-level `job.setAsFailed(err)`.
-- **Reactive Stream Processors**: Process jobs returning `Flow.Publisher`, Project Reactor `Flux`/`Mono`, or `Future` with cooperative progress checkpoints.
-- **Race-Free Parent-Child DAGs (`FlowProducer`)**: BullMQ v6.7+ `deferParentRelease` + `releaseParentIfNoPendingDependencies-2.lua`, Redis Cluster `{tag}` slot safety, `getFlow()`, `getDependencies()`, and dynamic runtime child spawning (`job.addChild` / `job.addChildren`).
-- **Cluster-Wide Job Cancellation**: Delimiter-safe Pub/Sub control channel (`queue.cancelJob(id, reason)`) interrupts active threads across worker pods, even for job IDs or reasons containing colons.
-- **Watchdog Timeouts & Checkpointing**: Per-job-type execution timeouts via `worker.jobTimeout(taskName, Duration)` or `@OxmqListener(jobTimeouts = {"task:5000"})`, plus resumable `job.checkpoint(step, state)`.
-- **Spring Boot 3 Starter**: `@EnableOxmq`, `@OxmqListener`, `@OxmqBatchListener`, multi-handler `@OxmqHandler`, `OxmqTemplate`, Actuator health check & `/actuator/oxmq-groups`, plus opt-in outbox SPI (`@EnableOxmqOutbox` with `InMemoryOxmqOutboxRepository`).
-- **Distributed Pub/Sub Relay (`OxmqRelay`)**: Hierarchical wildcards (`*` and `>`), retained messages with TTL, heartbeat node leases, and FIFO off-Netty dispatch.
-- **Plugins & Telemetry**: `GroupRateLimiterPlugin`, `RateLimitSentinelPlugin` (429/503 cooldowns), `PriorityQuotaGovernorPlugin`, `AdaptiveRateLimiterPlugin` (AIMD), `CheckpointStatePlugin`, Micrometer/Prometheus metrics, and W3C `TraceContext`.
+- **Java 21 Virtual Threads** — high I/O concurrency with automatic Java 17 platform-pool fallback.
+- **Unmodified BullMQ v6.7.16 Lua** — byte-for-byte SHA-256 verified (`./scripts/sync-bullmq-lua.sh --verify`).
+- **Virtual Queue Groups (Apache 2.0)** — O(1) fair round-robin, intra-group priority, concurrency caps, rate limits, pause/resume, and `repairGroup`.
+- **Atomic Batch Dequeue** — `OxmqBatchWorker` with `minBatchSize`, `maxBatchBytes`, strict `groupAffinity`, and item-level `job.setAsFailed(err)`.
+- **Parent-Child DAGs (`FlowProducer`)** — race-free `deferParentRelease`, Redis Cluster `{tag}` routing, `getFlow()`, and runtime child spawning.
+- **Request-Reply & Cancellation** — `waitUntilFinished` via Redis Streams and cluster-wide `cancelJob(id, reason)` over Pub/Sub.
+- **Reactive Processors** — native support for `Flux`, `Mono`, and `Flow.Publisher` with progress checkpoints.
+- **Spring Boot 3 Starter** — `@EnableOxmq`, `@OxmqListener`, `@OxmqBatchListener`, `@OxmqHandler`, Actuator `/actuator/oxmq-groups`, and opt-in `@EnableOxmqOutbox`.
+- **Observability & Control Plane** — Micrometer/Prometheus metrics, W3C `TraceContext`, `OxmqRelay` wildcard Pub/Sub, and 5 built-in `JobInterceptor` plugins.
 
 ---
 

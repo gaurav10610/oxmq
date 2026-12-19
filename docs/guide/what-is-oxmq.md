@@ -1,49 +1,46 @@
 # What is OxMQ?
 
-**OxMQ** is an ultra-high-performance distributed message and job queue engine for **Java 17+ and Java 21+** engineered with native **Project Loom Virtual Threads** and offering **100% wire and functional parity with BullMQ v6**.
+**OxMQ** brings [BullMQ](https://github.com/taskforcesh/bullmq)'s proven Redis job-queue architecture to **Java 17+ and Java 21+ (Project Loom)** — no Node.js worker fleet required.
 
-It bridges the distributed queue gap in the Java enterprise ecosystem, unlocking virtual thread concurrency while maintaining zero-protocol friction with Redis and BullMQ ecosystems (including [Bull-Board](https://github.com/felixmosh/bull-board)).
-
----
-
-## 💡 The Problem: The Java Queue Dilemma
-
-Historically, Java developers building distributed task processing faced an awkward compromise:
-
-1. **Heavyweight Message Brokers (Kafka / RabbitMQ)**: Outstanding for event streaming and pub/sub routing, but complex to operate when you need atomic job delayed retries, job parent-child DAGs, progress tracking, rate limiting, and ad-hoc job cancellations.
-2. **Traditional Java Redis Queues**: Built for Java 8/11 with fixed OS thread pools (`FixedThreadPool`). When tasks perform blocking I/O (database queries, third-party REST APIs, LLM calls), thread pools quickly become saturated, driving up memory consumption and latency.
-3. **Node.js BullMQ Parity Gap**: Teams using BullMQ in TypeScript/Node had no direct equivalent in Java with matching Redis key topologies and Lua scripts, preventing seamless polyglot architectures.
+It executes **64 unmodified upstream BullMQ v6.7.16 Lua scripts** (+ 72 shared includes) directly inside Redis, so Java and Node.js services can share the same queues and monitor everything in [Bull-Board](https://github.com/felixmosh/bull-board).
 
 ---
 
-## ⚡ The Solution: OxMQ — The Java Alternative to BullMQ
+## The Problem
 
-OxMQ provides the modern Java ecosystem with the same ergonomic, battle-tested distributed queue architecture that made BullMQ the gold standard in Node.js, supercharged with **Java 21 Project Loom Virtual Threads**, enterprise **Context Isolation**, and **Java 17 LTS compatibility**:
+Java teams building background job processing usually hit one of three trade-offs:
 
-- **Native Loom Concurrency with Java 17 Fallback**: Every worker task executes on a lightweight Virtual Thread on Java 21+ (`Executors.newVirtualThreadPerTaskExecutor()`). Virtual threads unmount from carrier threads during blocking I/O (HTTP calls, DB queries, LLM inferences), allowing single worker nodes to comfortably handle thousands of concurrent in-flight jobs. On Java 17 LTS, OxMQ automatically falls back to a tuned platform thread pool via `DispatcherExecutorFactory` without requiring any code changes.
-- **BullMQ Wire & Script Parity**: Direct execution of 64 unmodified upstream BullMQ v6.7.16 Lua scripts (+ 72 shared includes) for core queue semantics, alongside 12 isolated Apache 2.0 extension scripts (`lua/extensions/`) for Virtual Queue Groups and atomic batch dequeue.
-- **Native Context Isolation & Multi-Tenancy**: Run dozens of microservices safely on a single shared Redis cluster without key collisions or cross-talk using service-level namespace auto-inheritance (`oxmq.namespace`).
-- **Synchronous & Reactive Request-Reply (`waitUntilFinished`)**: Await background task completion directly from REST controllers or workflow coordinators via Redis Streams and `isFinished-3.lua` without loop-polling.
-- **Automated Memory Retention (`KeepJobs`)**: Prevent Redis memory creep with structured retention policies (`count`, `ageSeconds`, `limit`) integrated atomically into `moveToFinished-14.lua`.
-- **Full Polyglot & Bull-Board Compatibility**: Uses standard `{prefix}:{queue}:*` Redis keys and MessagePack serialization, allowing instant plug-and-play with the open-source **[Bull-Board Web UI](https://github.com/felixmosh/bull-board)** and cross-language Node.js/Python producers and workers.
-- **Virtual Queue Groups & Multi-Tenancy**: Built-in fair circular round-robin scheduling across virtual tenant groups with intra-group priorities (`group.priority`), per-group concurrency limits (`groups:concurrency`), and dynamic throttling (100% Free & Open-Source, NO Pro tier or paywall).
-- **Strict Memory Ceilings & Zero-Data-Loss Backpressure**: Protect Redis from crawler spikes and enforce strict memory budgets (e.g. 200 MB) via non-blocking `JobInterceptor` admission gates and `moveToDelayed(skipAttempt: true)`. Eliminates destructive Redis LRU key evictions.
-- **Spring Boot 3+ Enterprise Integration**: Declarative `@OxmqListener` and `@OxmqBatchListener` annotations, multi-event `@OxmqHandler` routing, auto-configuration, `@EnableOxmqOutbox` transactional outbox, and Spring Boot Actuator health checks.
+1. **Kafka / RabbitMQ** — great for event streaming, heavy to operate for delayed retries, rate limits, DAG workflows, and ad-hoc job cancellation.
+2. **Legacy Java Redis queues** — built around fixed OS thread pools that stall or eat RAM under blocking I/O (HTTP APIs, DB queries, LLM calls).
+3. **BullMQ parity gap** — Node.js teams had BullMQ (and BullMQ Pro features like Groups and Batching), with no wire-compatible Java equivalent.
 
 ---
 
-## 🏛️ High-Level Architecture
+## What OxMQ Gives You
+
+- **Virtual Threads with Java 17 fallback** — runs I/O-bound workers on Java 21 Project Loom; automatically falls back to a platform thread pool on Java 17 LTS.
+- **Unmodified BullMQ v6.7.16 Lua** — byte-for-byte SHA-256 verified (`./scripts/sync-bullmq-lua.sh --verify`) for true JS ↔ Java interoperability.
+- **Virtual Queue Groups (Apache 2.0)** — fair round-robin multi-tenancy, intra-group priority, per-group concurrency & rate limits, and crash self-healing (`repairGroup`).
+- **Atomic Batch Dequeue & Partial Failures** — `OxmqBatchWorker` with `maxBatchBytes` heap guard and strict `groupAffinity`.
+- **DAG Workflows (`FlowProducer`)** — atomic parent-child trees with `deferParentRelease` and Redis Cluster `{tag}` slot safety.
+- **Request-Reply & Cancellation** — `waitUntilFinished` via Redis Streams and cluster-wide `cancelJob(id, reason)` over Pub/Sub.
+- **Service-Level Isolation** — isolate microservices on one shared Redis cluster using `oxmq.prefix` (or `spring.application.name`).
+- **Memory Guardrails** — atomic `KeepJobs` retention, `maxLenEvents` stream trimming, and optional `JobInterceptor` backpressure gates (`skipAttempt: true`).
+- **Spring Boot 3 Starter** — `@EnableOxmq`, `@OxmqListener`, `@OxmqBatchListener`, `@OxmqHandler`, Actuator `/actuator/oxmq-groups`, and opt-in `@EnableOxmqOutbox`.
+
+---
+
+## High-Level Architecture
 
 <div style="margin: 1.5rem 0; border-radius: 12px; overflow: hidden;">
   <img src="/assets/oxmq-architecture.svg" alt="OxMQ Architecture Diagram" style="width: 100%; display: block;" />
 </div>
 
-
 ---
 
-## 🎯 Next Steps
+## Next Steps
 
-- Check out the [Quickstart Guide](/guide/quickstart) to build your first queue and worker.
-- Explore the [Spring Boot 3+ Starter](/guide/spring-boot) for declarative `@OxmqListener` usage.
-- Read about [Project Loom Virtual Threads](/guide/virtual-threads) and concurrency management.
-- Learn about [Memory Optimization & Resource Efficiency](/operations/memory-optimization) for zero-allocation and compaction techniques.
+- [Quickstart Guide](/guide/quickstart) — build your first queue and worker in 5 minutes.
+- [Spring Boot 3+ Starter](/guide/spring-boot) — declarative `@OxmqListener` setup.
+- [Migrating from BullMQ](/guide/migrating-from-bullmq) — side-by-side TS ↔ Java API mapping.
+- [Virtual Threads](/guide/virtual-threads) — how Loom concurrency works in OxMQ.
